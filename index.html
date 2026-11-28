@@ -1429,7 +1429,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v561</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v562</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1503,7 +1503,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v561</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v562</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -13081,22 +13081,41 @@ async function psrvCheck(){
 var psrvKeyCache=null;
 async function psrvSetup(){
   var u=psrvGet(); if(!u||!swReg||!swReg.pushManager||Notification.permission!=='granted') return false;
+  /* v562: 失敗しても「サーバーが死んでいる」とするのは /key に届かない時だけ。通知の登録（subscribe・/sub）だけの失敗で
+     サーバーごと使わなくすると、次に開くまでメッセージが回数制限のある ntfy.sh を通って遅れていた（2026-11-28 22:00 の持ち主の Android） */
+  var mine, kj;
   try{
-    var mine=await myBellTopic(); if(!mine) return false;
+    mine=await myBellTopic(); if(!mine) return false;
     var kr=await fetch(u+'/key',{cache:'no-store'}); if(!kr||!kr.ok) throw 0;
-    var kj=await kr.json(); if(!kj||!kj.key) throw 0;
+    kj=await kr.json(); if(!kj||!kj.key) throw 0;
     relayMark(u,kj.relay===1);
+    psrvAlive();
+  }catch(e){ psrvDead(u); return false; }   /* v241: つながらない サーバーは はずす */
+  try{
+    var want=kj.key;
+    var fresh=async function(old){ if(old){ try{ await old.unsubscribe(); }catch(e){} } return await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64(want)}); };
     var sub=await swReg.pushManager.getSubscription();
-    var want=kj.key, have='';
+    var have='';
     try{ if(sub&&sub.options&&sub.options.applicationServerKey){ var a=new Uint8Array(sub.options.applicationServerKey); var bs=''; for(var i=0;i<a.length;i++) bs+=String.fromCharCode(a[i]); have=btoa(bs).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); } }catch(e){}
     if(sub&&have!==want){ try{ await sub.unsubscribe(); }catch(e){} sub=null; }
-    if(!sub) sub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:unb64(want)});
-    var r=await fetch(u+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:mine,sub:sub.toJSON()})});
-    var j=await r.json();
+    if(!sub) sub=await fresh(null);
+    var post=async function(x){ var r=await fetch(u+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:mine,sub:x.toJSON()})}); return await r.json(); };
+    var j=await post(sub);
+    /* v562: 通知サービスに「もう無い」と言われた古い登録を送り直していた → 新しい登録を作って送る（通知が止まったままにならない） */
+    if(j&&j.err==='gone'){ try{ pushDiagSet('sub-gone',true,0); }catch(e){} sub=await fresh(sub); j=await post(sub); }
     if(!(j&&j.ok)) throw 0;
-    psrvAlive(); return true;
-  }catch(e){ psrvDead(u); return false; }   /* v241: つながらない サーバーは はずす */
+    try{ localStorage.setItem('zg_sub_ok',String(Date.now())); }catch(e){}
+    psrvRetryN=0;
+    return true;
+  }catch(e){
+    /* v562: 通知の登録だけ失敗した時は、1分後・5分後にもう一度（開き直すのを待たない） */
+    if(psrvRetryN<2){ var d=[60000,300000][psrvRetryN++]; setTimeout(function(){ try{ psrvSetup(); }catch(_){} },d); }
+    return false;
+  }
 }
+var psrvRetryN=0;
+/* v562: 開いている間は30分ごとに通知の登録を確かめる（サーバー側で外れていたら作り直す） */
+setInterval(function(){ try{ if(document.visibilityState==='visible'&&(S.paired||S.linked)&&psrvGet()) psrvSetup(); }catch(e){} },30*60000);
 /* ===== v451: じぶん専用の 中継所（つうちサーバーの /r/）。ntfy.sh の 1日250通の せいげんを なくす =====
    中身は 今までどおり 2人の 鍵で 暗号化した ものだけ。うけとりは ntfy.sh と 中継所の 両方を 見る。
    おくるのは「あいても 中継所を 見て いる」と わかった ときだけ（ちがう ときは ntfy.sh）。 */

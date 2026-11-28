@@ -42,4 +42,12 @@ chk('/push は今までどおり（ok・sent 1）', j.ok === true && j.sent === 
 // 通知サービスが 410 → とうろくを外す
 globalThis.fetch = async (u, init) => String(u).startsWith('https://push.example.test/') ? new Response('', { status: 410 }) : realFetch(u, init);
 r = await post('?bell=' + BELL, B1); chk('通知サービスが「もう無い」と返したら、メッセージは置けて、とうろくは外す', r.status === 200 && !kv.get('b:' + BELL + '|subs'), { status: r.status });
+// 2026-11-28: 外した とうろくを アプリが また送ってきたら断る（作り直してもらう）。新しい とうろくは受け付ける
+const subPost = async (x) => { const r2 = await W.fetch(new Request(base + '/sub', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: BELL, sub: x }) }), env, ctx); return r2.json(); };
+let js = await subPost(sub); chk('古くなった とうろくを送り直す → gone で断る', js.ok === false && js.err === 'gone' && !kv.get('b:' + BELL + '|subs'), js);
+const sub2 = { endpoint: 'https://push.example.test/send/new1', keys: sub.keys };
+js = await subPost(sub2); chk('新しい とうろく → 受け付ける', js.ok === true && js.n === 1, js);
+globalThis.fetch = async (u, init) => { if (String(u).startsWith('https://push.example.test/')) { sent.push({ u: String(u) }); return new Response('', { status: 201 }); } return realFetch(u, init); };
+waits.length = 0; r = await W.fetch(new Request(base + '/push', { method: 'POST', body: JSON.stringify({ topic: BELL, msg: 'zgm:2:' + B1 }) }), env, ctx); const j2 = await r.json();
+chk('作り直した後は通知が届く', j2.ok === true && j2.sent === 1 && sent[sent.length - 1].u.endsWith('/new1'), j2);
 console.log(ok ? 'OK: 中継所に置かれたメッセージは中継所からも通知が出る' : 'NG'); process.exit(ok ? 0 : 1);

@@ -178,6 +178,11 @@ async function handleSub(req, env) {
   const s = j.sub;
   if (!validSub(s)) return json({ ok: false, err: 'bad sub' }, 400);
   const clean = { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } };
+  // 2026-11-28: 通知サービスに「もう無い」（404/410）と言われた登録を、アプリがまた送ってきた時は受け付けず、作り直してもらう
+  // （ブラウザ側では古い登録が残ったままのことがあり、同じ物を送り直すと通知が止まったままになる）
+  const b0 = box(env, 'b:' + topic);
+  const gone0 = await b0.get('gone');
+  if (Array.isArray(gone0) && gone0.includes(clean.endpoint)) return json({ ok: false, err: 'gone' });
   const list = await loadSubs(env, topic);
   const i = list.findIndex(x => x.endpoint === clean.endpoint);
   if (i >= 0 && list[i].keys.p256dh === clean.keys.p256dh && list[i].keys.auth === clean.keys.auth && i === list.length - 1) {
@@ -253,7 +258,10 @@ async function pushTopic(env, ctx, topic, raw, subject, src) {
   if (gone.length) {
     const keep = list.filter(s => !gone.includes(s.endpoint));
     const b = box(env, 'b:' + topic);
-    const p = keep.length ? b.put('subs', keep) : b.del('subs');
+    const p = (keep.length ? b.put('subs', keep) : b.del('subs')).then(async () => {
+      const g = await b.get('gone'); const a = Array.isArray(g) ? g.filter(x => !gone.includes(x)) : [];
+      await b.put('gone', a.concat(gone).slice(-20));   // 古くなった登録を覚えておく（/sub で断るため）
+    });
     if (ctx && ctx.waitUntil) ctx.waitUntil(p); else await p;
   }
   if (!sent) {
