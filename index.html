@@ -1429,7 +1429,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v562</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v563</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1503,7 +1503,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v562</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v563</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -6669,10 +6669,9 @@ async function archiveStores(reason){
   var metadata={};[PAIR_KEY,OUT_KEY,UNREAD_KEY,'mtp_hwm_v1','mtp_since_v1'].forEach(function(k){ try{ metadata[k]=localStorage.getItem(k); }catch(e){} });
   var db=await chatDbOpen();
   try{ await new Promise(function(res,rej){
-    var tx=db.transaction(['c','p','k','a'],'readwrite'),backup={metadata:metadata,at:Date.now(),reason:reason,stores:{c:[],p:[],k:[]}},left=3;
-    ['c','p','k'].forEach(function(name){ var q=tx.objectStore(name).openCursor(); q.onsuccess=function(){ var cur=q.result;
-      if(cur){ backup.stores[name].push({key:cur.key,value:cur.value}); cur.continue(); }
-      else if(--left===0){ tx.objectStore('a').put(backup,'moved:'+Date.now()); tx.objectStore('c').clear(); tx.objectStore('p').clear(); } }; });
+    /* v563: 前の部屋の記録は保管庫に移さず消す（持ち主: 履歴は一切残さない。保管庫には前の鍵も入っていた） */
+    var tx=db.transaction(['c','p','k','a'],'readwrite');
+    tx.objectStore('c').clear(); tx.objectStore('p').clear(); tx.objectStore('a').clear();
     tx.oncomplete=res; tx.onerror=tx.onabort=function(){ rej(tx.error||new Error('前の記録を保管できません')); };
   }); } finally{ db.close(); }
 }
@@ -6715,6 +6714,8 @@ async function archiveLegacyPair(){
   var db=await chatDbOpen();
   try{await new Promise(function(res,rej){
     var tx=db.transaction(['c','p','k','a'],'readwrite'),st=tx.objectStore('a');
+    /* v563: 退避（保管庫への写し）はしない。今までの退避も消す */
+    st.clear(); tx.oncomplete=res; tx.onerror=tx.onabort=function(){rej(tx.error||new Error('旧保存の退避失敗'));}; return;
     var check=st.get('legacy:'+fingerprint);
     check.onsuccess=function(){
       if(check.result)return;
@@ -6907,6 +6908,21 @@ async function chatPhotoPutList(list){
     list.forEach(function(it){it.m.__ps=it.l;});
   }catch(e){ throw e; }
 }
+/* v563: いまのトークに無い写真・動画・ファイルの中身を消す */
+async function chatPhotoPrune(keep){
+  var db=await chatDbOpen();
+  try{ await new Promise(function(res,rej){ var tx=db.transaction('p','readwrite'), q=tx.objectStore('p').openCursor();
+    q.onsuccess=function(){ var c=q.result; if(!c) return; if(!keep.has(String(c.key))) c.delete(); c.continue(); };
+    tx.oncomplete=res; tx.onerror=tx.onabort=function(){ rej(tx.error||new Error('prune')); }; }); }
+  finally{ try{ db.close(); }catch(e){} }
+}
+/* v563: 前の部屋の記録を残していた保管庫（'a'）・大きい動画のかけら・ストーリー・通知の受け箱を全部消す */
+async function zgWipeExtraStores(all){
+  try{ var db=await chatDbOpen(); try{ await new Promise(function(res){ var tx=db.transaction('a','readwrite'); tx.objectStore('a').clear(); tx.oncomplete=res; tx.onerror=tx.onabort=function(){ res(); }; }); } finally{ try{ db.close(); }catch(e){} } }catch(e){}
+  if(!all) return;
+  ['zg-bigv','zg-story','zg-sw-inbox','zg-inbox'].forEach(function(n){ try{ indexedDB.deleteDatabase(n); }catch(e){} });
+}
+setTimeout(function(){ zgWipeExtraStores(false); },4000);
 /* v301: よみだした ものを 復号する。v300 で 平文のまま 入った ぶんは そのまま つかう */
 async function photoUnseal(v){
   if(v==null) return '';
@@ -6983,6 +6999,9 @@ async function chatSaveSnapshot(){
     });
     if(__ps.length) await chatPhotoPutList(__ps);
     if(!privateCurrent(saveScope)) throw new Error('保存中にペアが変わりました');
+    /* v563: 消えた（15分で消える・削除・取り消し）メッセージの写真・動画・ファイルの中身も、スマホの中から消す（持ち主: 履歴は一切残さない）。
+       以前は本文の一覧から外すだけで、中身（暗号化した物）は 'p' に残っていた */
+    try{ var __keep=new Set(); savedMessages.forEach(function(m){ if(m&&!m.sys&&(m.photo||m.file)&&!messageDeleted(m)){ var k=photoKeyOf(m); if(k) __keep.add(k); } }); await chatPhotoPrune(__keep); }catch(e){}
     if(!list.length){ await chatDbPut(null); }
     else{
       var meta={list:list,unread:S.unread||0,readSent:S.readSent||0,lastPeerN:S.lastPeerN||0};
@@ -9984,7 +10003,7 @@ function bigvReq(mode,fn){ return bigvDB().then(function(db){ return new Promise
 function bigvRange(k){ return IDBKeyRange.bound(k+'|',k+'|￿'); }
 async function bigvSweep(){
   if(bigvSwept) return; bigvSwept=true;
-  try{ var cut=Date.now()-2*86400000; var all=await bigvReq('readonly',function(os){ return os.getAll(); }); var keys=await bigvReq('readonly',function(os){ return os.getAllKeys(); });
+  try{ var cut=Date.now()-12*3600000; var all=await bigvReq('readonly',function(os){ return os.getAll(); }); var keys=await bigvReq('readonly',function(os){ return os.getAllKeys(); });
     var old=[]; (keys||[]).forEach(function(k,i){ var v=all[i]; if(!v||!(v.at>cut)) old.push(k); });
     if(old.length) await bigvReq('readwrite',function(os){ old.forEach(function(k){ os.delete(k); }); return null; }); }catch(e){}
 }
@@ -12082,6 +12101,7 @@ function wipePairLocal(){
   try{ pairClear(); }catch(e){}
   unreadClear(); chatClearStore(); hwmClear(); try{ swClearNotifs(); }catch(e){}
   draftClear();   /* v552 */
+  try{ zgWipeExtraStores(true); }catch(e){}   /* v563 */
   try{ localStorage.removeItem('mtp_since_v1'); localStorage.removeItem('mtp_cid_v1'); }catch(e){}
   try{ localStorage.removeItem(OUT_KEY); }catch(e){}
   try{ localStorage.removeItem('mtp_prof_v1'); PROF=profLoad(); try{ window.PROF=PROF; }catch(e){} }catch(e){}
@@ -13668,7 +13688,11 @@ async function drainStore(name,store){
       q.onsuccess=function(){var c=q.result;if(c){rows.push({k:c.primaryKey,v:c.value});c.continue();}};
       tx.oncomplete=function(){res(rows);};tx.onerror=tx.onabort=function(){rej(tx.error);};});
     for(var i=0;i<rows.length;i++){
-      if(!await consumeInbox(rows[i].v))continue;
+      if(!await consumeInbox(rows[i].v)){
+        /* v563: 読めない物（前の部屋の鍵など）も1日たったら消す（履歴を残さない） */
+        var __t=rows[i].v&&+rows[i].v.t; if(!(__t>0&&Date.now()-__t<86400000)) await new Promise(function(res){var tx=db.transaction(store,'readwrite');tx.objectStore(store).delete(rows[i].k);tx.oncomplete=res;tx.onerror=tx.onabort=function(){res();};});
+        continue;
+      }
       await new Promise(function(res,rej){var tx=db.transaction(store,'readwrite');tx.objectStore(store).delete(rows[i].k);tx.oncomplete=res;tx.onerror=tx.onabort=function(){rej(tx.error);};});
     }
   }finally{db.close();}
