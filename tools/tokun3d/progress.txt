@@ -1,0 +1,20 @@
+㉓ {"mediaId":"MAHcP_RRNxc"}
+㉘ {"mediaId":"MAHcP7x3UEw"}
+㉙ {"mediaId":"MAHcP8YxXnE"}
+㉚ {"mediaId":"MAHcPzbQTH0"}
+㉛ {"mediaId":"MAHcP06_R6M"}
+㉜ {"mediaId":"MAHcPwf8LhQ"}
+㉝ {"mediaId":"MAHcPyPpjUw"}
+㉞ {"mediaId":"MAHcP42HvyE"}
+㉟ {"mediaId":"MAHcP26P8ps"}
+㊲ {"mediaId":"MAHcP3pcJQ0"}
+㊳ {"mediaId":"MAHcP6dOnu0"}
+# 3D 化の進み具合（prompt は「とー君のスタンプを3Dにできる？」、user_intent に 1枚1人・背景無地）
+# 済: ⑫ MAHcPzEBhfE / ⑬ MAHcPhR23U0 / ⑭ MAHcP02ee8g / ⑮ MAHcP3m8sNE（白背景・要透明化）  画像は scratchpad/tk3d/
+# 残りのスタンプ元絵: ⑯ MAHcP1Us6pY ⑰ MAHcPxSJRYw ⑱ MAHcPyq8Uho ⑲ MAHcP_RW3No ⑳ MAHcP7oH3I4 ㉑ MAHcP8n6eH4 ㉒ MAHcP-aaJPg
+# トップ画（上の行）: ㉓ ㉘〜㊳（吹き出しを切った下71%。完成品は上29%を空けて置く＝アプリが上29%を隠すため）
+# マイク: 机とマイクは CSS（.zc-desk .zc-mic）。3Dのマイク＋机の絵を文章から作って画像に差し替える
+# 済: ⑯ MAHcPzZ4usk
+# 済: ⑰ MAHcP4BidRg（だいたい15分に1〜2枚しか通らない）
+# 2026-11-29 持ち主: あっかんべーは出さない（⑰の3D MAHcP4BidRg は指で目を引っ張る形→使わない・作り直す）。
+#   トップ画は「机とマイクの前で口を動かしてしゃべるとー君」を先に作る（参照 ⑬3D MAHcPhR23U0、prompt「トップ画はとー君だけじゃなく、マイクも。 口でしゃべってるいるとー君がトップ画！」）。返事は必ず日本語で。
