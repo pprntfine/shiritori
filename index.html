@@ -1429,7 +1429,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v565</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v566</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1503,7 +1503,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v565</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v566</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -10691,7 +10691,15 @@ Net.onMsg=async function(m){
     case 'read':
       if(m.from===S.me.id) break;
       bellReset();
-      try{ var __ra=Date.now(); if(typeof m.at==='number'&&__ra-m.at>=0&&__ra-m.at<12*3600*1000) __ra=m.at; plogMarkRead(__ra); }catch(e){}   /* v266: 既読＝トーク画面を 見て いた 証拠（v512: 読んだ 時刻で） */
+      try{
+        /* v566: アクセス履歴の「既読」は、まだ既読になっていない自分のメッセージが今回の合図で既読になった時だけ記録する。
+           以前は前に読んだ分の既読の返しなおし（v535/v536）でも記録し、古い時刻は今の時刻に置き換えていたので、
+           何も送っていないのに相手が開いた時に「1秒後に既読」と出ていた */
+        var __rns=new Set((Array.isArray(m.ns)?m.ns:[]).filter(Number.isSafeInteger)), __rid=new Set(Array.isArray(m.ids)?m.ids:[]), __rps=new Set(Array.isArray(m.ps)?m.ps:[]);
+        var __fresh=S.chat.some(function(x){ return x&&!x.sys&&x.from===S.me.id&&!x.read&&(__rid.has(x.mid)||__rns.has(x.n)||(x.pid&&(x.photo||x.file)&&__rps.has(x.pid))||(Array.isArray(x.oldN)&&x.oldN.some(function(y){ return __rns.has(y); }))); });
+        var __ra=Date.now();
+        if(__fresh&&!(typeof m.at==='number'&&__ra-m.at>=12*3600*1000)){ if(typeof m.at==='number'&&__ra-m.at>=0) __ra=m.at; plogMarkRead(__ra); }
+      }catch(e){}   /* v266: 既読＝トーク画面を 見て いた 証拠（v512: 読んだ 時刻で） */
       try{ if(m.upTo) applyPeerRead(m.upTo); }catch(e){}   /* v267: 水位で まとめて 既読（とんでも なおる） */
       return await exactReceipt(m.ns,true,m.ids,m.ps);
 
