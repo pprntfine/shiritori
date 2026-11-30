@@ -210,6 +210,28 @@ async function handlePush(req, env, ctx) {
   return json(await pushTopic(env, ctx, topic, raw, new URL(req.url).origin));
 }
 
+/* v568: 相手のスマホに通知が届いた合図（受け取った側の sw.js が通知を出した時に送る）。中身は無く、暗号文の末尾と時刻だけ。
+   ベル（宛先）ごとに最新60件。送った側（ホスト）が GET で見て、合図が返ってこない＝相手のスマホにアプリが無い可能性、を知る */
+async function handleSeen(req, env) {
+  if (req.method === 'POST') {
+    let j; try { j = JSON.parse(await req.text()); } catch (e) { return json({ ok: false, err: 'bad json' }, 400); }
+    const b = j && j.b, k = j && j.k;
+    if (!TOPIC_RE.test(b || '') || !/^[A-Za-z0-9_!-]{4,40}$/.test(k || '')) return json({ ok: false, err: 'bad' }, 400);
+    const now = Date.now(); let a = +j.a; if (!(a > now - 86400000 && a < now + 600000)) a = now;
+    const bx = box(env, 'b:' + b);
+    const l = await bx.get('seen');
+    const arr = (Array.isArray(l) ? l : []).filter(x => x && x.k !== k);
+    arr.push({ k, a, s: now });
+    await bx.put('seen', arr.slice(-60));
+    try { console.log(JSON.stringify({ ev: 'seen', box: String(b).slice(-3) })); } catch (e) {}
+    return json({ ok: true });
+  }
+  const b = new URL(req.url).searchParams.get('b') || '';
+  if (!TOPIC_RE.test(b)) return json({ ok: false, err: 'bad' }, 400);
+  const l = await box(env, 'b:' + b).get('seen');
+  return json({ ok: true, seen: Array.isArray(l) ? l : [] });
+}
+
 /* v540: 通知を送る本体（/push と、中継所にメッセージが置かれた時の両方から使う） */
 // 2026-11-27: 通知の結果を1行だけログに残す（Cloudflare の Workers Logs。持ち主だけが見られる）。中身・暗号文・宛先の全体は残さない。
 //   src: push（送ったスマホから）／bell（中継所から）、kind: msg/stub/call/open/test、to: 渡した先（apple=iPhone・fcm=Android）と結果
@@ -607,6 +629,7 @@ export default {
       if (path === '/news' && req.method === 'GET') return await handleNews(req, env, ctx);
       if (path === '/sub' && req.method === 'POST') return await handleSub(req, env);
       if (path === '/push' && req.method === 'POST') return await handlePush(req, env, ctx);
+      if (path === '/seen' && (req.method === 'POST' || req.method === 'GET')) return await handleSeen(req, env);
       if (path === '/') return json({ ok: true, app: 'zatsugaku-push', relay: 1 });
       return json({ ok: false, err: 'not found' }, 404);
     } catch (e) {

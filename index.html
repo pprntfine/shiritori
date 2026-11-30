@@ -1429,7 +1429,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v567</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v568</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1503,7 +1503,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v567</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v568</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -10290,6 +10290,7 @@ function wipePairLocal(){
   unreadClear(); chatClearStore(); hwmClear(); try{ swClearNotifs(); }catch(e){}
   draftClear();   /* v552 */
   try{ zgWipeExtraStores(true); }catch(e){}   /* v563 */
+  try{ caches.open('zg-count').then(function(c){ c.delete('bt'); }); localStorage.removeItem('zg_seen_wait'); localStorage.removeItem('zg_seen_cap'); localStorage.removeItem('zg_seen_alert'); }catch(e){}   /* v568 */
   try{ localStorage.removeItem('mtp_since_v1'); localStorage.removeItem('mtp_cid_v1'); }catch(e){}
   try{ localStorage.removeItem(OUT_KEY); }catch(e){}
   try{ localStorage.removeItem('mtp_prof_v1'); PROF=profLoad(); try{ window.PROF=PROF; }catch(e){} }catch(e){}
@@ -11681,10 +11682,74 @@ function peerPushNote(ok){
     if(ok&&was===0) toast('相手のスマホに通知が届くようになりました');
   }catch(e){}
 }
+/* v568: 相手のスマホに通知が届いたら、相手の sw.js が自分の通知サーバーへ「届きました」の合図（/seen、暗号文の末尾と時刻だけ）を返す。
+   ホストは送った通知を zg_seen_wait {k,t,a} に覚え、/seen?b=<相手のベル> で照らし合わせる。合図が1度でも返ってきた相手（新しい版）だけを見て、
+   3分たっても返ってこない通知があり、その後に相手がアプリを開いた形跡も無ければ「合図が返ってきません（アプリが削除された・電源が切れている・電波がない）」 */
+async function seenCfgSave(){
+  try{ var u=psrvGet(), mine=await myBellTopic(); if(!u||!mine) return; var c=await caches.open('zg-count'); await c.put('ps',new Response(u)); await c.put('bt',new Response(mine)); }catch(e){}
+}
+function seenWaitLoad(){ try{ var l=JSON.parse(localStorage.getItem('zg_seen_wait')||'[]'); return Array.isArray(l)?l.filter(function(x){ return x&&typeof x.k==='string'&&+x.t>0; }):[]; }catch(e){ return []; } }
+function seenWaitSave(l){ try{ localStorage.setItem('zg_seen_wait',JSON.stringify(l.slice(-40))); }catch(e){} }
+var seenPollT=null;
+function seenWaitAdd(payload){
+  try{
+    if(S.isHost!==true) return;
+    var rest=String(payload||'').replace(/^zgm:\d+:/,''), k='';
+    if(/^[A-Za-z0-9_-]{40,}$/.test(rest)) k=rest.slice(-32); else if(/^![A-Za-z0-9_-]{3,39}$/.test(rest)) k=rest;
+    if(!k) return;
+    var l=seenWaitLoad(), now=Date.now(); if(l.some(function(x){ return x.k===k; })) return;
+    l=l.filter(function(x){ return now-x.t<3*86400000; }); l.push({k:k,t:now,a:0}); seenWaitSave(l);
+    [30000,90000,200000].forEach(function(d){ setTimeout(function(){ try{ seenPoll(); }catch(e){} },d); });
+  }catch(e){}
+}
+async function seenPoll(){
+  try{
+    if(S.isHost!==true) return;
+    var u=psrvGet(); if(!u) return;
+    var l=seenWaitLoad(), now=Date.now();
+    if(!l.some(function(x){ return !x.a&&now-x.t<86400000; })) return;
+    var bt=await bellTopic(); if(!bt) return;
+    var r=await fetch(u+'/seen?b='+encodeURIComponent(bt),{cache:'no-store'}); if(!r||!r.ok) return;
+    var j=await r.json(); var seen=(j&&Array.isArray(j.seen))?j.seen:[];
+    var m={}; seen.forEach(function(x){ if(x&&typeof x.k==='string') m[x.k]=+x.a||+x.s||0; });
+    var got=0; l=seenWaitLoad();
+    l.forEach(function(x){ if(!x.a&&m[x.k]){ x.a=m[x.k]; if(!got||x.t<got) got=x.t; } });
+    if(got){ seenWaitSave(l); try{ if(!localStorage.getItem('zg_seen_cap')) localStorage.setItem('zg_seen_cap',String(got)); }catch(e){} }   /* 合図が返った最初の通知の時刻から後だけを見る */
+    seenCheck();
+  }catch(e){}
+}
+function seenState(){
+  try{
+    var cap=+(localStorage.getItem('zg_seen_cap')||0)||0; if(!cap) return null;
+    var l=seenWaitLoad(), now=Date.now(), last=0;
+    l.forEach(function(x){ if(x.a&&x.a>last) last=x.a; });
+    var miss=l.filter(function(x){ return !x.a&&x.t>=cap&&now-x.t>180000&&now-x.t<3*86400000; });
+    if(!miss.length) return {ok:1,last:last};
+    var t0=Math.min.apply(null,miss.map(function(x){ return x.t; }));
+    if(l.some(function(x){ return x.a&&x.t>t0; })) return {ok:1,last:last};
+    var act=Math.max(+(window.__zgsPeerLast||0)||0,+(window.__zgsPeerLive||0)||0);
+    if(act>t0) return {ok:1,last:last};
+    return {ok:0,since:t0,n:miss.length,last:last};
+  }catch(e){ return null; }
+}
+function seenCheck(){
+  try{
+    var st=seenState(); if(!st||st.ok) return;
+    var al=+(localStorage.getItem('zg_seen_alert')||0)||0;
+    if(al!==st.since){ localStorage.setItem('zg_seen_alert',String(st.since)); toast('相手のスマホから「通知が届きました」の合図が返ってきません。アプリが削除されたか、電源が切れている・電波がない可能性があります'); }
+  }catch(e){}
+}
+setInterval(function(){ try{ if(document.visibilityState==='visible') seenPoll(); }catch(e){} },60000);
+setTimeout(function(){ try{ seenPoll(); }catch(e){} },8000);
+function seenLine(){
+  var st=seenState(); if(!st) return '';
+  if(st.ok) return st.last?'<div class="zl-pp ok">📩 相手のスマホに通知が届きました（最後 '+plogDT(st.last)+'）</div>':'';
+  return '<div class="zl-pp ng">⚠ 相手のスマホから「通知が届きました」の合図が返ってきません（'+plogDT(st.since)+' に送った分から）。アプリが削除されたか、電源が切れている・電波がない可能性があります</div>';
+}
 function peerPushLine(){
-  var o=peerPushLoad(); if(!o) return '';
-  if(o.ok) return '<div class="zl-pp ok">📱 相手のスマホへの通知：送り先あり（最後に確かめた '+plogHM(o.t)+'）</div>';
-  return '<div class="zl-pp ng">⚠ 相手のスマホに通知の送り先がありません（'+plogDT(o.since)+' から）。アプリが削除されたか、通知がオフになった可能性があります</div>';
+  var o=peerPushLoad(); if(!o) return seenLine();
+  if(o.ok) return '<div class="zl-pp ok">📱 相手のスマホへの通知：送り先あり（最後に確かめた '+plogHM(o.t)+'）</div>'+seenLine();
+  return '<div class="zl-pp ng">⚠ 相手のスマホに通知の送り先がありません（'+plogDT(o.since)+' から）。アプリが削除されたか、通知がオフになった可能性があります</div>'+seenLine();
 }
 async function psrvPush(topic,payload){
   var u=psrvGet(); if(!u) return false;
@@ -11700,6 +11765,7 @@ function pushStateText(){
   return 'まだ確かめていません';
 }
 async function bgPushSetup(){
+  try{ seenCfgSave(); }catch(e){}   /* v568 */
   /* v132: つうちサーバーが あれば そちらを つかう（ntfy の 回数せいげんが ない） */
   if(psrvGet()){ var ok=await psrvSetup(); if(ok) return; }
 
@@ -11792,7 +11858,7 @@ async function pushToPeer(body){
       };
       if(psrvGet()){
         psrvPush(t,payload).then(function(j){
-          if(j&&j.ok&&(j.sent>0)){ peerPushNote(1); done(true); return; }
+          if(j&&j.ok&&(j.sent>0)){ peerPushNote(1); seenWaitAdd(payload); done(true); return; }
           /* v241: サーバーが こたえない・とうろくが ない ときは 予備の 経路で おくる */
           if(j===null){ viaNtfy(true); return; }
           if(/no subscriber/.test((j&&j.err)||'')){ peerPushNote(0); viaNtfy(false); return; }
