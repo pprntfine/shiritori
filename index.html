@@ -1429,7 +1429,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v566</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v567</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1503,7 +1503,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v566</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v567</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -5932,6 +5932,7 @@ function plogRender(){
     var t0=new Date(); t0.setHours(0,0,0,0);
     var cnt=0,lastT=0;
     for(var a=0;a<l.length;a++){ var ea=l[a]; if(__countable(ea)&&(ea.t||0)>=t0.getTime()){ cnt++; if((ea.t||0)>lastT) lastT=ea.t; } }
+    try{ h+=peerPushLine(); }catch(e){}   /* v567 */
     h+='<div class="zl-sum"><div class="zl-num">'+cnt+'<small>回</small></div><div><b>今日開いた回数</b><span>'+(lastT?('最後は '+plogHM(lastT)):'今日はまだ開いていません')+'</span></div></div>';
     var lastDay='',shown=0,RL={launch:'アプリを起動しました',resume:'アプリに戻ってきました',play:'トーク画面を開きました'};
     for(var i=l.length-1;i>=0;i--){
@@ -11667,6 +11668,24 @@ setInterval(function(){ try{ if(!document.hidden&&News.lobbyOn()) News.load(true
 try{ var __znre=document.getElementById('zn-re'); if(__znre) __znre.addEventListener('click',function(e){ e.stopPropagation(); News.load(true); }); }catch(e){}
 try{ new MutationObserver(function(){ if(News.lobbyOn()&&Date.now()-News.at>20000) News.load(false); }).observe(document.getElementById('s-lobby'),{attributes:true,attributeFilter:['class']}); }catch(e){}
 window.addEventListener('online',function(){ try{ Relay.wake(); }catch(e){} });
+/* v567: 相手のスマホへの通知の送り先が残っているか（ホストだけ記録・表示）。相手がアプリを削除すると、Apple・Google が「もう無い」（410）を返し、
+   サーバーが登録を外すので、次のメッセージの通知は「送り先なし」（no subscriber）になる。localStorage zg_peer_push {ok,t,since} */
+function peerPushLoad(){ try{ var o=JSON.parse(localStorage.getItem('zg_peer_push')||'null'); return (o&&typeof o==='object')?o:null; }catch(e){ return null; } }
+function peerPushNote(ok){
+  try{
+    if(S.isHost!==true) return;
+    var o=peerPushLoad(), now=Date.now(), was=o?o.ok:null;
+    var n={ok:ok?1:0,t:now,since:(o&&was===(ok?1:0)&&o.since)?o.since:now};
+    localStorage.setItem('zg_peer_push',JSON.stringify(n));
+    if(!ok&&was!==0) toast('相手のスマホに通知の送り先がありません。アプリが削除されたか、通知がオフになった可能性があります');
+    if(ok&&was===0) toast('相手のスマホに通知が届くようになりました');
+  }catch(e){}
+}
+function peerPushLine(){
+  var o=peerPushLoad(); if(!o) return '';
+  if(o.ok) return '<div class="zl-pp ok">📱 相手のスマホへの通知：送り先あり（最後に確かめた '+plogHM(o.t)+'）</div>';
+  return '<div class="zl-pp ng">⚠ 相手のスマホに通知の送り先がありません（'+plogDT(o.since)+' から）。アプリが削除されたか、通知がオフになった可能性があります</div>';
+}
 async function psrvPush(topic,payload){
   var u=psrvGet(); if(!u) return false;
   try{ var r=await fetch(u+'/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic:topic,msg:payload}),keepalive:true}); return await r.json(); }catch(e){ return null; }   /* v506: keepalive */
@@ -11773,10 +11792,10 @@ async function pushToPeer(body){
       };
       if(psrvGet()){
         psrvPush(t,payload).then(function(j){
-          if(j&&j.ok&&(j.sent>0)){ done(true); return; }
+          if(j&&j.ok&&(j.sent>0)){ peerPushNote(1); done(true); return; }
           /* v241: サーバーが こたえない・とうろくが ない ときは 予備の 経路で おくる */
           if(j===null){ viaNtfy(true); return; }
-          if(/no subscriber/.test((j&&j.err)||'')){ viaNtfy(false); return; }
+          if(/no subscriber/.test((j&&j.err)||'')){ peerPushNote(0); viaNtfy(false); return; }
           done(false);
         });
         return;
@@ -14156,6 +14175,9 @@ html body #mem-box{position:fixed!important;left:12px!important;right:12px!impor
 #mem-box .zl-st.on{background:#E8F8EE;color:#1E7A45}
 #mem-box .zl-st.on::before{background:#22C55E;box-shadow:0 0 0 4px rgba(34,197,94,.2)}
 #mem-box .zl-list{padding:0 14px}
+#mem-box .zl-pp{margin:10px 0 4px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.5}
+#mem-box .zl-pp.ok{background:#EEF8F1;color:#2F6B45;border:1px solid #CFE9D8}
+#mem-box .zl-pp.ng{background:#FFF1F0;color:#B3261E;border:1px solid #F5C6C2;font-weight:700}
 #mem-box .zl-sum{display:flex;align-items:center;gap:14px;margin:10px 0 4px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#F1EDFF,#FBF9FF);border:1px solid #E6E0FA}
 #mem-box .zl-num{font-size:34px;font-weight:800;line-height:1;color:#5B3DF5;font-variant-numeric:tabular-nums}
 #mem-box .zl-num small{font-size:13px;margin-left:2px}

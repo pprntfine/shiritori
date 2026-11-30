@@ -9,7 +9,7 @@ os.makedirs(out, exist_ok=True)
 NAMES = ['S','Net','Relay','Fast','FastH','FastE','renderChat','setTab','show','queueChat','relaySendBase','relayHas','relayAnyBase',
  'privateReady','privateScope','outSave','flushOutbox','newChatId','sasLabel','psrvRaw','metaText','sendPhoto',
  'chatSaveNow','maybeSendRead','chatOnScreen','drainInbox','consumeInbox','rangFlush','mtLoad','mtRender','hostRangSync','privateReady','vanishSweep','callLogAdd','Caster','News','appNav','plogAdd','peerChatOpen','plogNoteMsg','plogMarkRead','unseal',
- 'deletionRemember','deletionLoad','syncDeletions','purgeSend','purgePending']
+ 'deletionRemember','deletionLoad','syncDeletions','purgeSend','purgePending','peerPushNote','peerPushLine','plogRender']
 inject = 'window.__t={};' + ''.join("try{window.__t.%s=%s;}catch(e){}" % (n, n) for n in NAMES)
 s = open(src, encoding='utf-8').read()
 key = 'window.DOG_STK=DOG_STK;'
