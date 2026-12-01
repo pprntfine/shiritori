@@ -1429,7 +1429,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v571</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v572</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1503,7 +1503,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v571</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v572</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -5023,6 +5023,15 @@ function askDelChat(){
   });
 }
 function delChatAll(){
+  /* v572: 消したメッセージに「消した」印（削除の記録）を残す。以前は画面と保存から外すだけで、
+     ①送信待ち（まだ届いていない自分のメッセージ）が開き直した時に画面へ戻され、②写真・動画は同じ物がもう一度届くと戻ってきた（持ち主「削除しても後からまた出てくる」） */
+  var __by={}, __add=function(o,id){ if(!o||!validDeletionId(id)) return; if(o!==S.me.id&&o!==(S.opp&&S.opp.id)) return; (__by[o]=__by[o]||[]); if(__by[o].indexOf(id)<0) __by[o].push(id); };
+  try{
+    S.chat.forEach(function(m){ if(!m||m.sys) return; __add(m.from,messageId(m)); if(m.pid&&(m.photo||m.file)) __add(m.from,'p:'+String(m.pid)); });
+    (S.outbox||[]).forEach(function(it){ if(it&&it.mid) __add(S.me.id,it.mid); });
+  }catch(e){}
+  try{ S.outbox=[]; S.inflight=[]; outSave(); }catch(e){}   /* 送信待ちも消す（開き直した時に戻さない・相手にも送らない） */
+  try{ Object.keys(__by).forEach(function(o){ var ids=__by[o].slice(-2000); deletionRemember(o,ids).catch(function(){ try{ deletionRemember(o,ids.slice(-200)); }catch(e){} }); }); }catch(e){}
   S.chat=S.chat.filter(function(m){ return m&&m.sys&&!m.callLog; });   /* v533: 電話の記録も一緒に消す（以前は残っていた） */
   try{ clClearAsk(Date.now()); }catch(e){}   /* v534: 相手の端末の電話の記録も消してもらう */
   S.chatRendered=-1; S.unread=0;
@@ -7124,7 +7133,7 @@ async function deletionRemember(owner,ids){
   var d=await deletionLoad(); if(!d||deletionScope()!==d.scope) throw new Error('削除用の保存領域が使えません');
   var run=deletionWrites.catch(function(){}).then(async function(){
     var set=new Set(d.owners[owner]||[]); ids.forEach(function(id){ set.add(id); });
-    if(set.size>DELETION_MAX) throw new Error('削除の保存件数が上限に達しました');
+    if(set.size>DELETION_MAX){ var __arr=Array.from(set); set=new Set(__arr.slice(__arr.length-DELETION_MAX)); }   /* v572: いっぱいになったら古い印から消す（以前は止まって、それ以降に消したメッセージが戻ってきた。中継所に残るのは12時間なので古い印は要らない） */
     var data=Object.create(null); Object.keys(d.owners).forEach(function(k){ data[k]=Array.from(d.owners[k]); }); data[owner]=Array.from(set);
     var iv=crypto.getRandomValues(new Uint8Array(12));
     var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},d.key,new TextEncoder().encode(JSON.stringify(data)));
