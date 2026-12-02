@@ -1429,7 +1429,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v572</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v573</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1503,7 +1503,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v572</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v573</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -13943,6 +13943,7 @@ html.bg40 #pane-chat::before,html.bg40 body::before{content:none!important}
       if(!u) return;
       var root=document.documentElement;
       var v='linear-gradient(rgba(255,255,255,.10),rgba(255,255,255,.10)),url("'+u+'")';
+      v='linear-gradient(#B9CDE5,#B9CDE5),linear-gradient(#B9CDE5,#B9CDE5)';   /* v573: 持ち主「シンプル」→水色（LINE に近い色）。絵（BG_ONE）は残しているので、戻す時はこの1行を消す */
       if(root.getAttribute('data-bg40')===v) return;
       root.setAttribute('data-bg40',v);
       root.style.setProperty('--bg40-img',v);
