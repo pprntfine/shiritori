@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v580</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v581</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v580</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v581</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -11605,11 +11605,11 @@ var News={at:0,busy:false,
     var self=this;
     /* v577: ニュースサイトらしく（持ち主「もっとオシャレに」）。分類のタブ・一番上は大きい写真の記事・ほかは右に写真の小さい行。
        写真はサーバーが記事から取った物（it.i）を /img から受け取って data: で出す（スマホはニュースのサイトに直接つながらない）。写真が無い記事は分類の色の絵柄 */
-    var G=[['all','すべて','📰'],['tokushima','徳島','📍'],['jiken','事件・事故','🚨'],['keizai','経済','📈']];
+    var G=[['all','すべて'],['tokushima','徳島'],['shuyo','主要'],['jiken','事件・事故'],['keizai','経済'],['kokusai','国際'],['sports','スポーツ'],['ent','エンタメ']];   /* v581: 分類を増やした（持ち主「ニュースが少ない」） */
     var ok=function(it){ return it&&typeof it.t==='string'&&/^https:\/\//.test(String(it.u||'')); };
     var lists={}; G.slice(1).forEach(function(g){ lists[g[0]]=(Array.isArray(j[g[0]])?j[g[0]]:[]).filter(ok).map(function(it){ return {it:it,g:g}; }); });
-    lists.all=[]; var mx=Math.max(lists.tokushima.length,lists.jiken.length,lists.keizai.length);
-    for(var r=0;r<mx;r++) ['tokushima','jiken','keizai'].forEach(function(k){ if(lists[k][r]) lists.all.push(lists[k][r]); });
+    lists.all=[]; var GK=G.slice(1).map(function(g){ return g[0]; }), seenU={}, mx=0; GK.forEach(function(k){ mx=Math.max(mx,lists[k].length); });
+    for(var r=0;r<mx;r++) GK.forEach(function(k){ var x=lists[k][r]; if(!x) return; var key=x.it.u+'|'+x.it.t.replace(/\s/g,''); if(seenU[key]||seenU[x.it.t.replace(/\s/g,'')]) return; seenU[key]=1; seenU[x.it.t.replace(/\s/g,'')]=1; lists.all.push(x); });   /* 主要と事件などで同じ記事は1回だけ */
     var cur=this.tab||(function(){ try{ return localStorage.getItem('zg_news_tab')||'all'; }catch(e){ return 'all'; } })(); if(!lists[cur]) cur='all'; this.tab=cur;
     var tabs=document.createElement('div'); tabs.className='zn-tabs'; tabs.setAttribute('role','tablist');
     G.forEach(function(g){ if(g[0]!=='all'&&!lists[g[0]].length) return; var b=document.createElement('button'); b.type='button'; b.className='zn-tab'+(g[0]===cur?' on':''); b.textContent=g[1]; b.setAttribute('data-g',g[0]);
@@ -14779,6 +14779,10 @@ html body #s-lobby #zg-news .zn-rimg{width:76px!important;height:56px!important}
 html body #s-lobby #zg-news a.zn-it:active{opacity:.6}
 html body #s-lobby #zg-news a.zn-it:focus-visible,html body #s-lobby #zg-news .zn-tab:focus-visible{outline:2px solid #6D4DF2;outline-offset:2px}
 html body #s-lobby #zg-news::-webkit-scrollbar{width:0}
+html body #s-lobby #zg-news .g-shuyo.zn-cat{background:#1E2233}
+html body #s-lobby #zg-news .g-kokusai.zn-cat{background:#7B4DD8}
+html body #s-lobby #zg-news .g-sports.zn-cat{background:#E87A1E}
+html body #s-lobby #zg-news .g-ent.zn-cat{background:#D9418C}
 html body #s-lobby ::selection{background:rgba(109,77,242,.25)}
 </style>
 </body>

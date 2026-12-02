@@ -335,10 +335,15 @@ const NEWS_FORCE_GAP = 15 * 1000;    // 「↻」を れんだ されても 15�
 const GN = q => 'https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=ja&gl=JP&ceid=JP:ja';
 const NEWS_SRC = {
   tokushima: [GN('徳島 when:2d'), GN('徳島')],
+  shuyo: ['https://www.nhk.or.jp/rss/news/cat0.xml', GN('ニュース when:1d')],   // v581: 主要（持ち主「ニュースが少ない」）
   jiken: ['https://www.nhk.or.jp/rss/news/cat1.xml', GN('事件 OR 事故 when:1d')],
   keizai: [GN('株価 OR 日経平均 when:1d'), 'https://www.nhk.or.jp/rss/news/cat5.xml'],
+  kokusai: ['https://www.nhk.or.jp/rss/news/cat6.xml', GN('国際 when:1d')],
+  sports: ['https://www.nhk.or.jp/rss/news/cat7.xml', GN('スポーツ when:1d')],
+  ent: [GN('芸能 OR エンタメ when:1d'), 'https://www.nhk.or.jp/rss/news/cat2.xml'],
 };
-const NEWS_MAX = { tokushima: 12, jiken: 8, keizai: 6 };
+const NEWS_MAX = { tokushima: 20, shuyo: 12, jiken: 12, keizai: 10, kokusai: 10, sports: 10, ent: 10 };
+const NEWS_GROUPS = Object.keys(NEWS_SRC);
 let newsMem = null;
 
 function xmlText(s) {
@@ -421,13 +426,17 @@ async function ogImage(url) {
 }
 async function addImages(n) {
   const want = [];
-  for (const g of ['tokushima', 'jiken', 'keizai']) (n[g] || []).slice(0, 8).forEach(it => { if (!it.i) want.push(it); });
-  // 同時にたくさん取りに行かない（4つずつ）
-  for (let k = 0; k < Math.min(want.length, 20); k += 4) await Promise.all(want.slice(k, Math.min(k + 4, 20)).map(async it => { const i = await ogImage(it.u); if (i) it.i = i; }));
+  // 分類ごとに上から順に、まだ写真の無い記事（前に探して無かった記事は ogMem が覚えているので通信しない）
+  const per = NEWS_GROUPS.map(g => (n[g] || []).filter(it => !it.i));
+  for (let r = 0; r < 20; r++) per.forEach(l => { if (l[r]) want.push(l[r]); });
+  // 1回の呼び出しで外への通信は50まで（無料プラン）。Google ニュースの記事は3回かかるので、ニュースの取り直しの分を残して28回ぶんで止める
+  let cost = 0; const pick = [];
+  for (const it of want) { const known = ogMem.has(it.u); const c = known ? 0 : (/news\.google\.com/.test(it.u) ? 3 : 1); if (cost + c > 28) continue; cost += c; pick.push(it); }
+  for (let k = 0; k < pick.length; k += 5) await Promise.all(pick.slice(k, k + 5).map(async it => { const i = await ogImage(it.u); if (i) it.i = i; }));
 }
 function newsImageOk(u) {
   const n = newsMem; if (!n) return false;
-  for (const g of ['tokushima', 'jiken', 'keizai']) for (const it of n[g] || []) if (it.i === u) return true;
+  for (const g of NEWS_GROUPS) for (const it of n[g] || []) if (it.i === u) return true;
   return false;
 }
 async function handleImg(req, env) {
@@ -502,23 +511,26 @@ async function quote(sym) {
   return null;
 }
 async function buildNews(prev) {
-  const [tokushima, jiken, keizai, nikkei, usdjpy] = await Promise.all([
-    newsGroup('tokushima'), newsGroup('jiken'), newsGroup('keizai'), quote('^N225'), quote('JPY=X'),
-  ]);
+  const lists = await Promise.all(NEWS_GROUPS.map(g => newsGroup(g)));
+  const [nikkei, usdjpy] = await Promise.all([quote('^N225'), quote('JPY=X')]);
   const pm = (prev && prev.market) || {};
-  // 一部が とれなかった ときは、前の ぶんで うめる（空に しない）
-  return {
-    at: Date.now(),
-    tokushima: tokushima.length ? tokushima : (prev && prev.tokushima) || [],
-    jiken: jiken.length ? jiken : (prev && prev.jiken) || [],
-    keizai: keizai.length ? keizai : (prev && prev.keizai) || [],
-    market: { nikkei: nikkei || pm.nikkei || null, usdjpy: usdjpy || pm.usdjpy || null },
-    got: tokushima.length + jiken.length + keizai.length,
-  };
+  // 前に写真が見つかった記事は、その写真をそのまま使う（取り直さない）
+  const pi = new Map();
+  if (prev) for (const g of NEWS_GROUPS) for (const it of prev[g] || []) if (it && it.i) pi.set(it.u, it.i);
+  const out = { at: Date.now(), market: { nikkei: nikkei || pm.nikkei || null, usdjpy: usdjpy || pm.usdjpy || null }, got: 0 };
+  NEWS_GROUPS.forEach((g, k) => {
+    const l = lists[k].length ? lists[k] : (prev && prev[g]) || [];   // 一部が とれなかった ときは、前の ぶんで うめる
+    l.forEach(it => { if (!it.i && pi.has(it.u)) it.i = pi.get(it.u); });
+    out[g] = l; out.got += lists[k].length;
+  });
+  return out;
 }
-let newsBusy = null;
+/* v581: ニュースは毎回すぐ作って保存し、写真さがしは後から別にやる（前は写真さがしが終わるまで保存しなかったので、
+   呼び出しが途中で切られると取りに行っている印 newsBusy が残り、ずっと古いニュースのままだった） */
+let newsBusy = null, newsBusyAt = 0, imgBusy = null, imgBusyAt = 0;
 async function refreshNews(env) {
-  if (newsBusy) return newsBusy;   // 同時に 何本も 取りに いかない
+  if (newsBusy && Date.now() - newsBusyAt < 20000) return newsBusy;   // 同時に 何本も 取りに いかない（20秒より古い印は捨てる）
+  newsBusyAt = Date.now();
   newsBusy = (async () => {
     const b = box(env, 'news');
     let prev = newsMem;
@@ -526,32 +538,39 @@ async function refreshNews(env) {
     const fresh = await buildNews(prev);
     if (!fresh.got) return prev || null;
     delete fresh.got;
-    try { await addImages(fresh); } catch (e) {}
-    try { let n = 0, w = 0; for (const g of ['tokushima', 'jiken', 'keizai']) for (const it of fresh[g] || []) { n++; if (it.i) w++; } console.log(JSON.stringify({ ev: 'news', items: n, img: w, by: Object.fromEntries(['tokushima', 'jiken', 'keizai'].map(g => [g, (fresh[g] || []).filter(it => it.i).length + '/' + (fresh[g] || []).length])), gn: gnStat })); } catch (e) {}
     newsMem = fresh;
     try { await b.put('v', fresh); } catch (e) {}
     return fresh;
   })().finally(() => { newsBusy = null; });
   return newsBusy;
 }
+async function enrichNews(env) {
+  if (imgBusy && Date.now() - imgBusyAt < 60000) return imgBusy;
+  imgBusyAt = Date.now();
+  imgBusy = (async () => {
+    const n = newsMem; if (!n) return;
+    try { await addImages(n); } catch (e) {}
+    try { const by = {}; let t = 0, w = 0; for (const g of NEWS_GROUPS) { const l = n[g] || []; const c = l.filter(it => it.i).length; by[g] = c + '/' + l.length; t += l.length; w += c; } console.log(JSON.stringify({ ev: 'news', items: t, img: w, by, gn: gnStat })); } catch (e) {}
+    if (newsMem === n) { try { await box(env, 'news').put('v', n); } catch (e) {} }
+  })().finally(() => { imgBusy = null; });
+  return imgBusy;
+}
 async function handleNews(req, env, ctx) {
   const now = Date.now();
   const force = new URL(req.url).searchParams.get('fresh') === '1';
   let saved = newsMem;
   if (!saved) { try { saved = await box(env, 'news').get('v'); if (saved) newsMem = saved; } catch (e) {} }
+  const later = p => { if (ctx && ctx.waitUntil) ctx.waitUntil(p.catch(() => {})); };
   const age = saved ? now - saved.at : Infinity;
-  if (saved && age < (force ? NEWS_FORCE_GAP : NEWS_TTL)) return json({ ok: true, ...saved });
-  // v578: ほかの呼び出しが取りに行っている間は、待たずに今ある分を返す（別の呼び出しの待ちを使うと Workers では 500 になることがある）
-  if (saved && newsBusy) return json({ ok: true, ...saved });
-  if (saved && age < NEWS_STALE && !force) {
-    // 古い ものを すぐ かえして、裏で あたらしく する（待たせない）
-    const p = refreshNews(env);
-    if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+  if (saved && age < (force ? NEWS_FORCE_GAP : NEWS_TTL)) { later(enrichNews(env)); return json({ ok: true, ...saved }); }
+  if (saved) {
+    // 今ある分をすぐ返し、裏で新しくして写真もさがす（呼び出しが切られても waitUntil で続く）
+    later(refreshNews(env).then(() => enrichNews(env)));
     return json({ ok: true, ...saved });
   }
   const fresh = await refreshNews(env);
+  later(enrichNews(env));
   if (fresh) return json({ ok: true, ...fresh });
-  if (saved) return json({ ok: true, stale: 1, ...saved });
   return json({ ok: false, err: 'news unavailable' }, 502);
 }
 
