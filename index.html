@@ -1429,7 +1429,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v575</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v576</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1503,7 +1503,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v575</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v576</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -5376,8 +5376,21 @@ async function resumePair(){
     return true;
   }catch(e){storageWarn('protect','前のペアを再開できません。鍵と履歴は消していません。アプリを閉じずに再試行してください。');try{ window.__resumeErr=String(e&&e.message||e); }catch(_){}return false;}
 }
+/* v576: つながったら部屋の名前と合言葉をスマホから消す（持ち主「繋がったら繋がったまま。パスワードと部屋名は削除して」）。
+   つながりは2人の鍵（sk）と保存した部屋の鍵で続くので、名前と合言葉の文字は要らない。入力欄・待ち画面・招待リンク・QR・アドレスの #s= も消す */
+function zgForgetRoom(){
+  try{
+    S.room=''; S.secret=''; S.prodName='';
+    ['#in-room','#in-custom','#in-jroom','#in-secret','#in-invite'].forEach(function(q){ var e=$(q); if(e) e.value=''; });
+    var ws=$('#w-secret'); if(ws){ ws.textContent='••••••••'; ws.classList.add('hidden-secret'); }
+    var wl=$('#w-link'); if(wl) wl.textContent='—';
+    ['#qr-canvas','#qr-canvas-big'].forEach(function(q){ var c=$(q); if(c&&c.getContext){ try{ c.getContext('2d').clearRect(0,0,c.width,c.height); }catch(e){} } });
+    var qm=$('#qr-modal'); if(qm) qm.classList.remove('on');
+    if(/[#&]s=/.test(location.hash||'')) history.replaceState(history.state,'',location.pathname+location.search);
+  }catch(e){}
+}
 function openChatUI(){
-  S.linked=true;
+  S.linked=true; zgForgetRoom();
   stopAnnounce();
   renderProduct();
   $('#p-me').textContent=meName();
@@ -5419,6 +5432,7 @@ function startPlay(){
   sysChat('この部屋のトークは、あなたと相手だけが読めます。');
   S.peerRead=0; S.lastPeerN=0; S.readSent=0; S.peerAck=0;
   S.linked=true;   /* v115: 部屋を でても つながりを たもつ（🍄‍🟫 で もどれる・相手を 追い出さない） */
+  zgForgetRoom();   /* v576 */
   setTimeout(sendProf,2500); paintProf();
   setTimeout(function(){ try{ bgPushSetup(); }catch(e){} },3000);
   show('play');
