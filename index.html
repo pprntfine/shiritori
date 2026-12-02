@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v581</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v582</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v581</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v582</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -4755,13 +4755,77 @@ if($('#sq-next')) $('#sq-next').addEventListener('click',function(){
 if($('#sq-back')) $('#sq-back').addEventListener('click',function(){ show('lobby'); });
 
 /* ===== 隠し入口: 入口ボタンを 3回 つづけて タップ(v198) ===== */
-var tapN=0,tapAt=0;
+var tapN=0,tapAt=0,tapFirst=0;
+/* v582: 早押しの3回だけ（持ち主「ゆっくり3回でも入ってしまう。誤って押しても入るので、高速で3回にして」）。
+   1回ごとの間が0.45秒以内・3回で1.1秒以内。前は1回ごとの間が1.5秒以内なら入っていた */
+var TAP_GAP=450, TAP_ALL=1100;
 function tapSecret(){
   var t=Date.now();
-  if(t-tapAt>1500) tapN=0;
+  if(t-tapAt>TAP_GAP||t-tapFirst>TAP_ALL){ tapN=0; tapFirst=t; }
   tapAt=t; tapN++;
   if(tapN>=3){
-    tapN=0;
+    tapN=0; tapFirst=0; tapAt=0;
+    if(zgFaceGet()){ zgFaceVerify().then(function(ok){ if(ok) tapEnter(); }); return; }   /* v582: 顔認証がオンなら、通った時だけ入る */
+    tapEnter();
+  }
+}
+/* ===== v582: 顔認証（スマホの顔認証・指紋。WebAuthn のこの端末の認証器）。バージョン欄を3秒長押しでオン・オフ（localStorage zg_face1、次回以降も続く） ===== */
+var FACE_KEY='zg_face1';
+function zgFaceGet(){ try{ var o=JSON.parse(localStorage.getItem(FACE_KEY)||'null'); if(o&&o.on&&typeof o.id==='string'&&o.id) return o; }catch(e){} return null; }
+function zgB64u(buf){ var b=new Uint8Array(buf), s=''; for(var i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function zgUnB64u(s){ s=String(s).replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; var b=atob(s), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+async function zgFaceAvail(){ try{ return !!(window.PublicKeyCredential&&navigator.credentials&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }catch(e){ return false; } }
+function zgFaceGuard(){ window.__zgPicking=Date.now(); }   /* 認証の画面が出ている間に「裏に回った」と見てトップへ戻さない */
+async function zgFaceRegister(){
+  zgFaceGuard();
+  try{
+    var cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'とー君ニュース'},
+      user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'tokun-news',displayName:'とー君ニュース'},
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged',requireResidentKey:false},timeout:60000,attestation:'none'}});
+    if(!cred||!cred.rawId) return false;
+    localStorage.setItem(FACE_KEY,JSON.stringify({on:1,id:zgB64u(cred.rawId),at:Date.now()}));
+    return true;
+  }catch(e){ return false; }
+  finally{ try{ zgPickDone(); }catch(e){} }
+}
+var faceBusy=false;
+async function zgFaceVerify(){
+  var o=zgFaceGet(); if(!o) return true;
+  if(faceBusy) return false; faceBusy=true;
+  zgFaceGuard();
+  try{
+    var a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:zgUnB64u(o.id)}],userVerification:'required',timeout:60000}});
+    if(!a||!a.response||!a.response.authenticatorData) return false;
+    if(zgB64u(a.rawId)!==o.id) return false;
+    var ad=new Uint8Array(a.response.authenticatorData);
+    return !!(ad.length>32&&(ad[32]&0x04));   /* 本人確認（UV）の印が立っていること */
+  }catch(e){ return false; }
+  finally{ faceBusy=false; try{ zgPickDone(); }catch(e){} }
+}
+async function zgFaceToggle(){
+  if(zgFaceGet()){
+    /* オフにする時も本人確認（ほかの人が勝手に切れないように） */
+    if(!(await zgFaceVerify())){ toast('顔認証が通らなかったので、そのままにしました。'); return; }
+    try{ localStorage.removeItem(FACE_KEY); }catch(e){}
+    toast('顔認証をオフにしました。'); return;
+  }
+  if(!(await zgFaceAvail())){ toast('このスマホでは顔認証を使えません。'); return; }
+  if(await zgFaceRegister()) toast('顔認証をオンにしました。次から入る時に顔認証をします。');
+  else toast('顔認証をオンにできませんでした。もう一度長押ししてください。');
+}
+(function(){
+  var v=document.querySelector('#s-lobby .verline'); if(!v) return;
+  var t0=0, timer=null, armed=false;
+  var down=function(){ t0=Date.now(); armed=false; clearTimeout(timer); timer=setTimeout(function(){ armed=true; try{ navigator.vibrate&&navigator.vibrate(30); }catch(e){} v.classList.add('zg-armed'); },3000); };
+  var cancel=function(){ clearTimeout(timer); timer=null; armed=false; v.classList.remove('zg-armed'); };
+  /* 認証の画面は「指を離した時」（ブラウザが押した操作と認める時）に出す */
+  var up=function(e){ var was=armed&&Date.now()-t0>=3000; cancel(); if(was){ tapN=0; tapFirst=0; tapAt=0; try{ e.preventDefault(); }catch(er){} zgFaceToggle(); } };
+  v.addEventListener('pointerdown',down); v.addEventListener('pointerup',up);
+  v.addEventListener('pointercancel',cancel); v.addEventListener('pointerleave',cancel);
+})();
+function tapEnter(){
+  {
     /* v117: つながりが あれば トーク画面へ。なければ ルーム画面へ */
     if(S.linked&&Net.topic){ show('play'); setTab('chat'); renderChat(true); updateTalkbackBadges(); return; }
     if(pairHasKeys()){ resumeConnect(true).then(function(ok){ if(!ok){ show('secret'); renderMush(); return; } try{ show('play'); setTab('chat'); renderChat(true); updateTalkbackBadges(); }catch(e){} }); return; }   /* v470: つなぎなおしたら そのまま トークへ（トップに もどって すすめなく 見えていた） */
@@ -14784,6 +14848,11 @@ html body #s-lobby #zg-news .g-kokusai.zn-cat{background:#7B4DD8}
 html body #s-lobby #zg-news .g-sports.zn-cat{background:#E87A1E}
 html body #s-lobby #zg-news .g-ent.zn-cat{background:#D9418C}
 html body #s-lobby ::selection{background:rgba(109,77,242,.25)}
+</style>
+<style id="v582-face">
+/* v582: バージョン欄の長押し（3秒で顔認証のオン・オフ）。長押しで文字選び・メニューが出ないように */
+html body #s-lobby .verline{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:color .2s}
+html body #s-lobby .verline.zg-armed{color:#F4E6C4!important}
 </style>
 </body>
 </html>
