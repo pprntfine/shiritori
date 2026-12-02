@@ -15,6 +15,7 @@ const DIR=process.argv[2]||'/tmp/claude-0/zgt';
  const taps=async gap=>{ for(let i=0;i<3;i++){ await pg.click(V); if(i<2) await pg.waitForTimeout(gap); } await pg.waitForTimeout(1200); };
  const hold=async ms=>{ const r=await pg.$eval(V,e=>{const b=e.getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2};}); await pg.mouse.move(r.x,r.y); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); await pg.waitForTimeout(1500); };
  let ok=true; const chk=(n,c,x)=>{ console.log(n,JSON.stringify(x),c?'OK':'NG'); if(!c) ok=false; };
+ await lobby(); await taps(420); chk('0.42秒ごとの3回では入らない（v583）',(await st())==='s-lobby',await st());
  await lobby(); await taps(700); chk('ゆっくり3回（0.7秒ごと）では入らない',(await st())==='s-lobby',await st());
  await lobby(); await taps(80); chk('早押し3回で入る',(await st())==='s-play',await st());
  await lobby(); await hold(1500); chk('1.5秒の長押しでは切り替わらない',!(await pg.evaluate(()=>!!__t.zgFaceGet())),null);

@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v582</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v583</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v582</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v583</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -4758,7 +4758,7 @@ if($('#sq-back')) $('#sq-back').addEventListener('click',function(){ show('lobby
 var tapN=0,tapAt=0,tapFirst=0;
 /* v582: 早押しの3回だけ（持ち主「ゆっくり3回でも入ってしまう。誤って押しても入るので、高速で3回にして」）。
    1回ごとの間が0.45秒以内・3回で1.1秒以内。前は1回ごとの間が1.5秒以内なら入っていた */
-var TAP_GAP=450, TAP_ALL=1100;
+var TAP_GAP=300, TAP_ALL=750;   /* v583: 持ち主「まだ速く」→ 間0.3秒以内・3回で0.75秒以内 */
 function tapSecret(){
   var t=Date.now();
   if(t-tapAt>TAP_GAP||t-tapFirst>TAP_ALL){ tapN=0; tapFirst=t; }
@@ -14851,6 +14851,7 @@ html body #s-lobby ::selection{background:rgba(109,77,242,.25)}
 </style>
 <style id="v582-face">
 /* v582: バージョン欄の長押し（3秒で顔認証のオン・オフ）。長押しで文字選び・メニューが出ないように */
+html body #s-lobby .hero h1{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}   /* v583: 速い連続タップを拡大に取られない */
 html body #s-lobby .verline{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:color .2s}
 html body #s-lobby .verline.zg-armed{color:#F4E6C4!important}
 </style>
