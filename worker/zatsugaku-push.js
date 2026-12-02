@@ -501,6 +501,7 @@ async function refreshNews(env) {
     if (!fresh.got) return prev || null;
     delete fresh.got;
     try { await addImages(fresh); } catch (e) {}
+    try { let n = 0, w = 0; for (const g of ['tokushima', 'jiken', 'keizai']) for (const it of fresh[g] || []) { n++; if (it.i) w++; } console.log(JSON.stringify({ ev: 'news', items: n, img: w })); } catch (e) {}
     newsMem = fresh;
     try { await b.put('v', fresh); } catch (e) {}
     return fresh;
@@ -514,6 +515,8 @@ async function handleNews(req, env, ctx) {
   if (!saved) { try { saved = await box(env, 'news').get('v'); if (saved) newsMem = saved; } catch (e) {} }
   const age = saved ? now - saved.at : Infinity;
   if (saved && age < (force ? NEWS_FORCE_GAP : NEWS_TTL)) return json({ ok: true, ...saved });
+  // v578: ほかの呼び出しが取りに行っている間は、待たずに今ある分を返す（別の呼び出しの待ちを使うと Workers では 500 になることがある）
+  if (saved && newsBusy) return json({ ok: true, ...saved });
   if (saved && age < NEWS_STALE && !force) {
     // 古い ものを すぐ かえして、裏で あたらしく する（待たせない）
     const p = refreshNews(env);

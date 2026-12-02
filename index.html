@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v577</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v578</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v577</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v578</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -11552,17 +11552,18 @@ var News={at:0,busy:false,
   },
   /* v577: 記事の写真。サーバーの /img から受け取って data: にする（画面の決まりで外の写真は直接出せない）。覚えるのは開いている間だけ */
   imgMem:{}, imgQ:[], imgRun:0,
-  img:function(el,u){
+  img:function(el,u,host){
     var self=this, c=this.imgMem[u];
-    var put=function(d){ if(!d) return; var im=document.createElement('img'); im.alt=''; im.decoding='async'; im.src=d; im.onload=function(){ el.classList.add('has'); }; el.appendChild(im); };
-    if(c&&c!=='busy'){ if(c!=='ng') put(c); return; }
-    this.imgQ.push({u:u,el:el,put:put}); this.imgPump();
+    var gone=function(){ try{ if(host&&host.classList.contains('zn-feat')){ host.classList.remove('zn-feat'); host.classList.add('zn-row','zn-noimg'); } el.remove(); }catch(e){} };
+    var put=function(d){ if(!d){ gone(); return; } var im=document.createElement('img'); im.alt=''; im.decoding='async'; im.onload=function(){ el.classList.add('has'); }; im.onerror=gone; im.src=d; el.appendChild(im); };
+    if(c&&c!=='busy'){ if(c!=='ng') put(c); else gone(); return; }
+    this.imgQ.push({u:u,el:el,put:put,gone:gone}); this.imgPump();
   },
   imgPump:function(){
     var self=this;
     while(this.imgRun<3&&this.imgQ.length){
       var q=this.imgQ.shift(); var c=this.imgMem[q.u];
-      if(c&&c!=='busy'){ if(c!=='ng') q.put(c); continue; }
+      if(c&&c!=='busy'){ if(c!=='ng') q.put(c); else q.gone(); continue; }
       if(c==='busy'){ (this.imgWait=this.imgWait||[]).push(q); continue; }
       this.imgMem[q.u]='busy'; this.imgRun++;
       (function(q){
@@ -11570,8 +11571,8 @@ var News={at:0,busy:false,
           if(!r.ok||!/^image\//.test(r.headers.get('content-type')||'')) throw 0; return r.blob();
         }).then(function(b){ if(b.size>1600000) throw 0; return new Promise(function(res,rej){ var fr=new FileReader(); fr.onload=function(){ res(String(fr.result||'')); }; fr.onerror=rej; fr.readAsDataURL(b); }); })
         .then(function(d){ if(!/^data:image\//.test(d)) throw 0; self.imgMem[q.u]=d; q.put(d); })
-        .catch(function(){ self.imgMem[q.u]='ng'; })
-        .finally(function(){ self.imgRun--; var w=self.imgWait||[]; self.imgWait=[]; w.forEach(function(x){ var c2=self.imgMem[x.u]; if(c2&&c2!=='ng'&&c2!=='busy') x.put(c2); }); self.imgPump(); });
+        .catch(function(){ self.imgMem[q.u]='ng'; q.gone(); })
+        .finally(function(){ self.imgRun--; var w=self.imgWait||[]; self.imgWait=[]; w.forEach(function(x){ var c2=self.imgMem[x.u]; if(c2==='ng') x.gone(); else if(c2&&c2!=='busy') x.put(c2); }); self.imgPump(); });
       })(q);
     }
   },
@@ -11615,12 +11616,16 @@ var News={at:0,busy:false,
       b.addEventListener('click',function(e){ e.stopPropagation(); self.tab=g[0]; try{ localStorage.setItem('zg_news_tab',g[0]); }catch(er){} self.render(self.last||j); var bx=document.getElementById('zg-news'); if(bx) bx.scrollTop=0; }); tabs.appendChild(b); });
     body.appendChild(tabs);
     this.last=j;
-    var thumb=function(cls,x){ var f=document.createElement('span'); f.className=cls+' zn-ph g-'+x.g[0]; var e=document.createElement('i'); e.textContent=x.g[2]; f.appendChild(e); if(x.it.i&&/^https:\/\//.test(x.it.i)) self.img(f,x.it.i); return f; };
+    /* v578: 写真は本物の記事の写真だけ（持ち主「意味のわからない画像はいらない」）。読み込めた時だけ枠を出し、無い・失敗した記事は文字だけ */
+    var hasImg=function(x){ var u=x.it.i; return !!(u&&/^https:\/\//.test(u)&&self.imgMem[u]!=='ng'); };
+    var thumb=function(cls,x,row){ var f=document.createElement('span'); f.className=cls+' zn-ph'; self.img(f,x.it.i,row); return f; };
     var meta=function(x){ var sm=document.createElement('small'); var c=document.createElement('em'); c.className='zn-cat g-'+x.g[0]; c.textContent=x.g[1]; sm.appendChild(c); sm.appendChild(document.createTextNode([x.it.s||'',self.ago(x.it.d)].filter(Boolean).join('・'))); return sm; };
     var link=function(cls,x){ var a=document.createElement('a'); a.className='zn-it '+cls; a.href=x.it.u; a.target='_blank'; a.rel='noopener noreferrer'; return a; };
-    (lists[cur]||[]).forEach(function(x,k){
-      if(k===0){ var a=link('zn-feat',x); a.appendChild(thumb('zn-fimg',x)); var tx=document.createElement('span'); tx.className='zn-ftx'; var h=document.createElement('b'); h.textContent=x.it.t; tx.appendChild(h); tx.appendChild(meta(x)); a.appendChild(tx); body.appendChild(a); return; }
-      var a2=link('zn-row',x); var tx2=document.createElement('span'); tx2.className='zn-rtx'; var h2=document.createElement('b'); h2.textContent=x.it.t; tx2.appendChild(h2); tx2.appendChild(meta(x)); a2.appendChild(tx2); a2.appendChild(thumb('zn-rimg',x)); body.appendChild(a2);
+    var L=(lists[cur]||[]).slice(), fi=-1; for(var q=0;q<L.length&&q<6;q++){ if(hasImg(L[q])){ fi=q; break; } }
+    if(fi>0){ var fx=L.splice(fi,1)[0]; L.unshift(fx); }
+    L.forEach(function(x,k){
+      if(k===0&&fi>=0){ var a=link('zn-feat',x); a.appendChild(thumb('zn-fimg',x,a)); var tx=document.createElement('span'); tx.className='zn-ftx'; var h=document.createElement('b'); h.textContent=x.it.t; tx.appendChild(h); tx.appendChild(meta(x)); a.appendChild(tx); body.appendChild(a); return; }
+      var a2=link('zn-row',x); var tx2=document.createElement('span'); tx2.className='zn-rtx'; var h2=document.createElement('b'); h2.textContent=x.it.t; tx2.appendChild(h2); tx2.appendChild(meta(x)); a2.appendChild(tx2); if(hasImg(x)) a2.appendChild(thumb('zn-rimg',x,a2)); body.appendChild(a2);
     });
     if(!(lists[cur]||[]).length) this.msg('今はニュースがありません。');
     try{ Caster.set(j); }catch(e){}
@@ -14624,7 +14629,7 @@ html body .zs-tg.zs-br{min-width:0!important;width:auto!important;max-width:11em
 /* v577: トップをニュースサイトらしく・おしゃれに（持ち主）。古い規則は書き換えず、ここで強く上書きする */
 html body #s-lobby{background:radial-gradient(120% 60% at 50% -10%,#3B2A7A 0%,rgba(59,42,122,0) 60%),linear-gradient(180deg,#121630 0%,#0D1020 100%)!important}
 html body #s-lobby .hero{background:linear-gradient(155deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 55%,rgba(255,255,255,.06))!important;border:1px solid rgba(255,255,255,.16)!important;border-radius:26px!important;box-shadow:0 18px 50px rgba(5,4,25,.55),inset 0 1px 0 rgba(255,255,255,.18)!important;padding-top:16px!important;overflow:hidden}
-html body #s-lobby .hero::before,html body #s-lobby .hero::after{content:none!important}
+html body #s-lobby .hero::after{content:none!important}
 html body #s-lobby .hero .zn-mast{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 2px;font-size:.7rem;letter-spacing:.14em;color:#CFC8EE;font-weight:700}
 html body #s-lobby .hero .zn-live{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 8px;border-radius:999px;background:rgba(255,59,92,.16);border:1px solid rgba(255,90,115,.55);color:#FF8FA3;font-size:.62rem;letter-spacing:.16em}
 html body #s-lobby .hero .zn-live::before{content:'';width:6px;height:6px;border-radius:50%;background:#FF3B5C;box-shadow:0 0 0 0 rgba(255,59,92,.6);animation:znPulse 1.8s infinite}
@@ -14671,16 +14676,26 @@ html body #s-lobby #zg-news .g-tokushima.zn-cat{background:#0E9F8E}
 html body #s-lobby #zg-news .g-jiken.zn-cat{background:#E5364F}
 html body #s-lobby #zg-news .g-keizai.zn-cat{background:#2F6BFF}
 html body #s-lobby #zg-news .zn-ph{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
-html body #s-lobby #zg-news .zn-ph i{font-style:normal;font-size:1.6rem;opacity:.9;filter:drop-shadow(0 2px 6px rgba(0,0,0,.2))}
-html body #s-lobby #zg-news .zn-fimg.zn-ph i{font-size:3rem;transform:translateY(-14px)}
-html body #s-lobby #zg-news .zn-ph.g-tokushima{background:radial-gradient(90% 90% at 20% 10%,#7FE3D2,#0E9F8E 55%,#0A6E66)}
-html body #s-lobby #zg-news .zn-ph.g-jiken{background:radial-gradient(90% 90% at 20% 10%,#FF9AA9,#E5364F 55%,#9E1F33)}
-html body #s-lobby #zg-news .zn-ph.g-keizai{background:radial-gradient(90% 90% at 20% 10%,#9EB9FF,#2F6BFF 55%,#1B3FA6)}
+html body #s-lobby #zg-news .zn-rimg.zn-ph{background:#E7E8EF}
+html body #s-lobby #zg-news .zn-fimg.zn-ph{background:#2A2F45}
 html body #s-lobby #zg-news .zn-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
 html body #s-lobby #zg-news .zn-ph.has img{opacity:1}
-html body #s-lobby #zg-news .zn-ph.has i{display:none}
 html body #s-lobby .verline{color:#8C88AA!important}
 html body #s-lobby .hero .lab-doodle{display:none!important}   /* クレヨンの落書き（★♥✚？）は出さない */
+/* v578: とー君の後ろ（持ち主「殺風景」）。ニューススタジオ風: 後ろの光・地球儀・夜の街の明かり・スポットライト。絵は SVG を data: で（CSP の img-src は data: だけ） */
+html body #s-lobby .hero{background:
+  radial-gradient(42% 34% at 27% 64%,rgba(255,214,140,.30),rgba(255,214,140,0) 70%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23A9BEFF' stroke-opacity='.22' stroke-width='1.1'%3E%3Ccircle cx='100' cy='100' r='92'/%3E%3Cellipse cx='100' cy='100' rx='46' ry='92'/%3E%3Cellipse cx='100' cy='100' rx='78' ry='92'/%3E%3Cline x1='100' y1='8' x2='100' y2='192'/%3E%3Cellipse cx='100' cy='100' rx='92' ry='30'/%3E%3Cellipse cx='100' cy='60' rx='80' ry='14'/%3E%3Cellipse cx='100' cy='140' rx='80' ry='14'/%3E%3Cline x1='8' y1='100' x2='192' y2='100'/%3E%3C/g%3E%3C/svg%3E") 7% 58%/124px 124px no-repeat,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 80' preserveAspectRatio='none'%3E%3Cg fill='%23070A1C' fill-opacity='.85'%3E%3Crect x='0' y='53' width='20' height='27'/%3E%3Crect x='22' y='57' width='16' height='23'/%3E%3Crect x='40' y='26' width='12' height='54'/%3E%3Crect x='54' y='26' width='12' height='54'/%3E%3Crect x='68' y='44' width='24' height='36'/%3E%3Crect x='94' y='57' width='12' height='23'/%3E%3Crect x='108' y='21' width='20' height='59'/%3E%3Crect x='130' y='48' width='24' height='32'/%3E%3Crect x='156' y='33' width='12' height='47'/%3E%3Crect x='170' y='24' width='20' height='56'/%3E%3Crect x='192' y='29' width='16' height='51'/%3E%3Crect x='210' y='47' width='16' height='33'/%3E%3Crect x='228' y='39' width='20' height='41'/%3E%3Crect x='250' y='32' width='16' height='48'/%3E%3Crect x='268' y='53' width='20' height='27'/%3E%3Crect x='290' y='61' width='16' height='19'/%3E%3Crect x='308' y='59' width='16' height='21'/%3E%3Crect x='326' y='54' width='28' height='26'/%3E%3Crect x='356' y='27' width='12' height='53'/%3E%3Crect x='370' y='30' width='24' height='50'/%3E%3Crect x='396' y='37' width='12' height='43'/%3E%3C/g%3E%3Cg fill='%23FFD27A' fill-opacity='.55'%3E%3Crect x='8' y='58' width='2' height='3'/%3E%3Crect x='3' y='65' width='2' height='3'/%3E%3Crect x='3' y='72' width='2' height='3'/%3E%3Crect x='8' y='72' width='2' height='3'/%3E%3Crect x='30' y='62' width='2' height='3'/%3E%3Crect x='48' y='31' width='2' height='3'/%3E%3Crect x='43' y='38' width='2' height='3'/%3E%3Crect x='43' y='45' width='2' height='3'/%3E%3Crect x='43' y='66' width='2' height='3'/%3E%3Crect x='43' y='73' width='2' height='3'/%3E%3Crect x='48' y='73' width='2' height='3'/%3E%3Crect x='57' y='31' width='2' height='3'/%3E%3Crect x='62' y='31' width='2' height='3'/%3E%3Crect x='57' y='66' width='2' height='3'/%3E%3Crect x='76' y='49' width='2' height='3'/%3E%3Crect x='86' y='49' width='2' height='3'/%3E%3Crect x='71' y='63' width='2' height='3'/%3E%3Crect x='102' y='69' width='2' height='3'/%3E%3Crect x='116' y='47' width='2' height='3'/%3E%3Crect x='116' y='61' width='2' height='3'/%3E%3Crect x='111' y='68' width='2' height='3'/%3E%3Crect x='116' y='68' width='2' height='3'/%3E%3Crect x='133' y='53' width='2' height='3'/%3E%3Crect x='138' y='53' width='2' height='3'/%3E%3Crect x='143' y='53' width='2' height='3'/%3E%3Crect x='148' y='53' width='2' height='3'/%3E%3Crect x='143' y='60' width='2' height='3'/%3E%3Crect x='148' y='60' width='2' height='3'/%3E%3Crect x='159' y='59' width='2' height='3'/%3E%3Crect x='159' y='66' width='2' height='3'/%3E%3Crect x='164' y='66' width='2' height='3'/%3E%3Crect x='159' y='73' width='2' height='3'/%3E%3Crect x='164' y='73' width='2' height='3'/%3E%3Crect x='173' y='29' width='2' height='3'/%3E%3Crect x='178' y='29' width='2' height='3'/%3E%3Crect x='183' y='29' width='2' height='3'/%3E%3Crect x='173' y='36' width='2' height='3'/%3E%3Crect x='183' y='36' width='2' height='3'/%3E%3Crect x='183' y='43' width='2' height='3'/%3E%3Crect x='173' y='50' width='2' height='3'/%3E%3Crect x='173' y='57' width='2' height='3'/%3E%3Crect x='183' y='64' width='2' height='3'/%3E%3Crect x='173' y='71' width='2' height='3'/%3E%3Crect x='183' y='71' width='2' height='3'/%3E%3Crect x='195' y='34' width='2' height='3'/%3E%3Crect x='195' y='41' width='2' height='3'/%3E%3Crect x='205' y='41' width='2' height='3'/%3E%3Crect x='200' y='55' width='2' height='3'/%3E%3Crect x='195' y='62' width='2' height='3'/%3E%3Crect x='205' y='69' width='2' height='3'/%3E%3Crect x='223' y='52' width='2' height='3'/%3E%3Crect x='223' y='59' width='2' height='3'/%3E%3Crect x='213' y='66' width='2' height='3'/%3E%3Crect x='218' y='66' width='2' height='3'/%3E%3Crect x='223' y='66' width='2' height='3'/%3E%3Crect x='231' y='44' width='2' height='3'/%3E%3Crect x='236' y='44' width='2' height='3'/%3E%3Crect x='236' y='58' width='2' height='3'/%3E%3Crect x='231' y='72' width='2' height='3'/%3E%3Crect x='253' y='44' width='2' height='3'/%3E%3Crect x='263' y='51' width='2' height='3'/%3E%3Crect x='253' y='58' width='2' height='3'/%3E%3Crect x='263' y='58' width='2' height='3'/%3E%3Crect x='276' y='58' width='2' height='3'/%3E%3Crect x='281' y='58' width='2' height='3'/%3E%3Crect x='293' y='66' width='2' height='3'/%3E%3Crect x='303' y='66' width='2' height='3'/%3E%3Crect x='298' y='73' width='2' height='3'/%3E%3Crect x='339' y='59' width='2' height='3'/%3E%3Crect x='349' y='59' width='2' height='3'/%3E%3Crect x='329' y='66' width='2' height='3'/%3E%3Crect x='339' y='66' width='2' height='3'/%3E%3Crect x='359' y='32' width='2' height='3'/%3E%3Crect x='364' y='32' width='2' height='3'/%3E%3Crect x='359' y='39' width='2' height='3'/%3E%3Crect x='364' y='39' width='2' height='3'/%3E%3Crect x='364' y='46' width='2' height='3'/%3E%3Crect x='364' y='53' width='2' height='3'/%3E%3Crect x='364' y='67' width='2' height='3'/%3E%3Crect x='359' y='74' width='2' height='3'/%3E%3Crect x='373' y='42' width='2' height='3'/%3E%3Crect x='373' y='49' width='2' height='3'/%3E%3Crect x='378' y='49' width='2' height='3'/%3E%3Crect x='388' y='49' width='2' height='3'/%3E%3Crect x='373' y='56' width='2' height='3'/%3E%3Crect x='378' y='56' width='2' height='3'/%3E%3Crect x='378' y='63' width='2' height='3'/%3E%3Crect x='373' y='70' width='2' height='3'/%3E%3Crect x='388' y='70' width='2' height='3'/%3E%3Crect x='404' y='42' width='2' height='3'/%3E%3Crect x='404' y='49' width='2' height='3'/%3E%3Crect x='404' y='70' width='2' height='3'/%3E%3C/g%3E%3C/svg%3E") 0 100%/100% 74px no-repeat,
+  linear-gradient(115deg,rgba(255,255,255,0) 40%,rgba(160,180,255,.10) 50%,rgba(255,255,255,0) 60%),
+  radial-gradient(70% 55% at 30% 100%,rgba(109,77,242,.45),rgba(109,77,242,0) 70%),
+  linear-gradient(180deg,#26215A 0%,#1A1A40 55%,#121533 100%)!important}
+html body #s-lobby .hero::before{content:''!important;position:absolute;inset:0;pointer-events:none;background:
+  radial-gradient(2px 2px at 12% 22%,rgba(255,255,255,.7),transparent),radial-gradient(1.5px 1.5px at 78% 14%,rgba(255,255,255,.6),transparent),
+  radial-gradient(2px 2px at 62% 30%,rgba(255,255,255,.45),transparent),radial-gradient(1.5px 1.5px at 33% 9%,rgba(255,255,255,.5),transparent),
+  radial-gradient(1.5px 1.5px at 90% 40%,rgba(255,255,255,.45),transparent),radial-gradient(2px 2px at 48% 18%,rgba(255,236,190,.55),transparent);z-index:0}
+html body #s-lobby .hero > *{position:relative;z-index:1}
+html body #s-lobby #zg-caster .zc-tk::before{content:'';position:absolute;left:50%;bottom:-6px;width:118px;height:18px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.45),rgba(0,0,0,0));z-index:-1}
 </style>
 </body>
 </html>
