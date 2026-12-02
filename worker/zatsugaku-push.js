@@ -378,11 +378,36 @@ function rssImage(b) {
   return /^https:\/\/[^\s"'<>]{4,600}$/.test(u) ? u : '';
 }
 const ogMem = new Map();   // 記事 → 写真（1日）
+/* v580: Google ニュースの記事アドレス（転送用）から元の記事のアドレスを取る（記事ページの署名を読んで batchexecute に聞く）。取れなければ '' */
+const gnMem = new Map();
+let gnStat = { ok: 0, ng: 0 };
+async function gnResolve(url) {
+  const m = /^https:\/\/news\.google\.com\/(?:rss\/)?articles\/([A-Za-z0-9_-]+)/.exec(url); if (!m) return '';
+  const id = m[1]; if (gnMem.has(id)) return gnMem.get(id);
+  let out = '';
+  try {
+    const h = await (await fetch('https://news.google.com/rss/articles/' + id, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Accept-Language': 'ja,en;q=0.8' }, signal: AbortSignal.timeout(3000) })).text();
+    const sg = /data-n-a-sg="([^"]+)"/.exec(h), ts = /data-n-a-ts="([^"]+)"/.exec(h);
+    if (sg && ts) {
+      const inner = JSON.stringify(['garturlreq', [['X', 'X', ['X', 'X'], null, null, 1, 1, 'US:en', null, 1, null, null, null, null, null, 0, 1], 'X', 'X', 1, [1, 1, 1], 1, 1, null, 0, 0, null, 0], id, +ts[1], sg[1]]);
+      const body = 'f.req=' + encodeURIComponent(JSON.stringify([[['Fbv4je', inner, null, 'generic']]]));
+      const r = await fetch('https://news.google.com/_/DotsSplashUi/data/batchexecute', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' }, body, signal: AbortSignal.timeout(3000) });
+      const t = await r.text();
+      const u = /garturlres\\",\\"(https?:[^"\\]+)/.exec(t);
+      if (u && /^https:\/\//.test(u[1]) && !/news\.google\.com/.test(u[1])) out = u[1];
+    }
+  } catch (e) {}
+  if (out) gnStat.ok++; else gnStat.ng++;
+  if (gnMem.size > 300) gnMem.clear();
+  gnMem.set(id, out);
+  return out;
+}
 async function ogImage(url) {
-  const c = ogMem.get(url); if (c && Date.now() - c.at < 86400000) return c.i;
+  const key = url;
+  const c = ogMem.get(key); if (c && Date.now() - c.at < 86400000) return c.i;
   let i = '';
   try {
-    if (/^https:\/\/news\.google\.com\//.test(url)) throw 0;   // Google ニュースの記事は転送ページなので取れない
+    if (/^https:\/\/news\.google\.com\//.test(url)) { const real = await gnResolve(url); if (!real) throw 0; url = real; }
     const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (zatsugaku-news)', Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(3000), cf: { cacheTtl: 3600 } });
     if (r.ok && /html/i.test(r.headers.get('content-type') || '')) {
       const h = (await r.text()).slice(0, 200000);
@@ -391,13 +416,14 @@ async function ogImage(url) {
     }
   } catch (e) {}
   if (ogMem.size > 300) ogMem.clear();
-  ogMem.set(url, { i, at: Date.now() });
+  ogMem.set(key, { i, at: Date.now() });
   return i;
 }
 async function addImages(n) {
   const want = [];
-  for (const g of ['tokushima', 'jiken', 'keizai']) (n[g] || []).slice(0, 6).forEach(it => { if (!it.i) want.push(it); });
-  await Promise.all(want.slice(0, 14).map(async it => { const i = await ogImage(it.u); if (i) it.i = i; }));
+  for (const g of ['tokushima', 'jiken', 'keizai']) (n[g] || []).slice(0, 8).forEach(it => { if (!it.i) want.push(it); });
+  // 同時にたくさん取りに行かない（4つずつ）
+  for (let k = 0; k < Math.min(want.length, 20); k += 4) await Promise.all(want.slice(k, Math.min(k + 4, 20)).map(async it => { const i = await ogImage(it.u); if (i) it.i = i; }));
 }
 function newsImageOk(u) {
   const n = newsMem; if (!n) return false;
@@ -501,7 +527,7 @@ async function refreshNews(env) {
     if (!fresh.got) return prev || null;
     delete fresh.got;
     try { await addImages(fresh); } catch (e) {}
-    try { let n = 0, w = 0; for (const g of ['tokushima', 'jiken', 'keizai']) for (const it of fresh[g] || []) { n++; if (it.i) w++; } console.log(JSON.stringify({ ev: 'news', items: n, img: w })); } catch (e) {}
+    try { let n = 0, w = 0; for (const g of ['tokushima', 'jiken', 'keizai']) for (const it of fresh[g] || []) { n++; if (it.i) w++; } console.log(JSON.stringify({ ev: 'news', items: n, img: w, by: Object.fromEntries(['tokushima', 'jiken', 'keizai'].map(g => [g, (fresh[g] || []).filter(it => it.i).length + '/' + (fresh[g] || []).length])), gn: gnStat })); } catch (e) {}
     newsMem = fresh;
     try { await b.put('v', fresh); } catch (e) {}
     return fresh;

@@ -36,6 +36,6 @@ const SK=Buffer.alloc(32,9).toString('base64'),TOPIC='gskr3s-'+'c'.repeat(24);
  await enter(); await pg.evaluate(()=>{ window.__zgVoiceOn=true; window.dispatchEvent(new Event('blur')); }); a=await st(); await pg.evaluate(()=>{ window.__zgVoiceOn=false; window.dispatchEvent(new Event('focus')); });
  chk('⑤音声入力中の blur は覆わない',!a.shield&&a.phase==='play',a);
  // 5回タップでまた入れる
- await pg.evaluate(()=>{ __t.show('lobby'); }); for(let i=0;i<5;i++){ await pg.click('.brand'); await pg.waitForTimeout(120); } await pg.waitForTimeout(800); a=await st();
+ await pg.evaluate(()=>{ __t.show('lobby'); }); for(let i=0;i<5;i++){ if(!(await pg.isVisible('#s-lobby .hero h1'))) break; await pg.click('#s-lobby .hero h1'); await pg.waitForTimeout(120); }   /* v580: トップの上の帯（.brand）は出さないので題名を押す。3回で入るので見えなくなったら止める */ await pg.waitForTimeout(800); a=await st();
  chk('⑥トップの5回タップでトークに入れる',a.phase==='play'&&!a.shield,a);
  console.log(all?'OK: トークは裏に回ると隠れる':'NG'); await b.close(); process.exit(all?0:1);})();

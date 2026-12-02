@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v579</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v580</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v579</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v580</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -11630,7 +11630,7 @@ var News={at:0,busy:false,
     if(!(lists[cur]||[]).length) this.msg('今はニュースがありません。');
     try{ Caster.set(j); }catch(e){}
     try{ var ms=document.getElementById('zn-mast'); if(ms){ var dd=new Date(); ms.querySelector('.zn-date').textContent=(dd.getMonth()+1)+'月'+dd.getDate()+'日（'+'日月火水木金土'.charAt(dd.getDay())+'）'; } }catch(e){}
-    if(at){ var d=new Date(j.at||Date.now()); at.textContent=(d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+' 更新'+(j.stale?'（古い）':''); }
+    if(at){ var d=new Date(j.at||Date.now()); var td=new Date(); at.textContent=((d.toDateString()===td.toDateString())?'':(d.getMonth()+1)+'/'+d.getDate()+' ')+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+' 更新'+(j.stale?'（古い）':''); }
   }
 };
 /* ===== とー君キャスター（v460）：ニュースの 中身を とー君が 読みあげる。名前入りの 吹き出し絵（㉘〜㊳）は つかわない ===== */
@@ -11774,6 +11774,14 @@ var Caster={lines:[],i:0,t:null,typeT:null,sig:'',
     else this.t=setTimeout(function(){ self.show(self.i); },3000);
   }
 };
+/* v580: トップの上は「とー君・題名・日付・株価」だけの見出しにする（持ち主「上と下のニュースが重複しているなら上はいらない」）。吹き出しは CSS で出さない */
+(function(){ try{
+  var hero=document.querySelector('#s-lobby .hero'), mast=document.getElementById('zn-mast'), mk=document.getElementById('zn-mkt'), at=document.getElementById('zn-at');
+  if(hero&&mk){ hero.appendChild(mk); }
+  if(mast&&at){ mast.appendChild(at); }
+  var dd=new Date(); if(mast) mast.querySelector('.zn-date').textContent=(dd.getMonth()+1)+'月'+dd.getDate()+'日（'+'日月火水木金土'.charAt(dd.getDay())+'）';
+  var cb=document.getElementById('zg-caster'); if(cb){ cb.hidden=false; cb.classList.add('on'); Caster.pose('desk'); }
+}catch(e){} })();
 try{ News.load(true); }catch(e){}   /* v484: ひらいたら すぐ 最新を とる（まえは 0.8秒 まって いた） */
 window.addEventListener('pageshow',function(e){ try{ if(e&&e.persisted&&News.lobbyOn()) News.load(true); }catch(e2){} });
 window.addEventListener('online',function(){ try{ if(News.lobbyOn()) News.load(true); }catch(e){} });
@@ -14735,6 +14743,43 @@ html body #s-lobby #zg-news .zn-rimg{width:68px!important;height:50px!important;
 html body #s-lobby #zg-news a.zn-it small{margin-top:2px!important;font-size:.6rem!important;gap:5px!important}
 html body #s-lobby #zg-news .zn-cat{font-size:.54rem!important;padding:0 5px!important;border-radius:4px!important}
 html body #s-lobby .verline{margin:2px 0 0!important;padding:2px 0!important;font-size:.6rem!important}
+</style>
+<style id="v580-news">
+/* v580: 持ち主「上のとー君ニュースの帯はいらない」「ライブ中のような印はいらない」「上と下のニュースが重複なら上はいらない」「ニュースの画像は必要」。
+   トップの上は見出し（とー君・題名・日付と更新時刻・株価）だけ。下は分類のタブと記事の一覧（本物の写真つき）。 */
+html body:has(#s-lobby.on) header.bar{display:none!important}
+html body #s-lobby{padding:calc(10px + env(safe-area-inset-top)) 12px 4px!important}
+html body #s-lobby .hero .zn-live{display:none!important}
+html body #s-lobby #zg-caster .zc-bub,html body #s-lobby #zg-caster .zc-dots{display:none!important}
+html body #s-lobby .hero{display:grid!important;grid-template-columns:88px 1fr;grid-template-areas:"tk mast" "tk title" "mkt mkt";align-items:center;grid-template-rows:auto auto auto;column-gap:12px;row-gap:0;margin:0 0 10px!important;padding:12px 14px 12px 10px!important;min-height:0!important;
+  background-size:auto,84px 84px,0 0,auto,auto,auto!important;background-position:0 0,4% 22%,0 100%,0 0,0 0,0 0!important;align-content:center}
+html body #s-lobby .hero > *{grid-column:auto}
+html body #s-lobby .hero #zg-caster{grid-area:tk;display:block!important;margin:0!important;align-self:center}
+html body #s-lobby #zg-caster.tk3d .zc-tk,html body #s-lobby #zg-caster .zc-tk{width:88px!important;height:88px!important;cursor:default}
+html body #s-lobby .hero .zn-mast{grid-area:mast;align-self:end;position:static!important;justify-content:flex-start!important;margin:0 0 2px!important;gap:8px!important;font-size:.66rem!important;letter-spacing:.08em!important;color:#C9C3E6!important}
+html body #s-lobby .hero .zn-mast #zn-at{font-size:.62rem;color:#9D97C2;letter-spacing:.04em;margin:0}
+html body #s-lobby .hero .zn-mast #zn-at::before{content:'·';margin:0 6px 0 0;color:#6F6A99}
+html body #s-lobby .hero h1.chalk{grid-area:title;align-self:start;text-align:left!important;margin:0 0 2px!important;font-size:1.55rem!important;letter-spacing:.14em!important;line-height:1.35!important;
+  background:none!important;-webkit-text-fill-color:#F4E6C4!important;color:#F4E6C4!important;filter:none!important;text-shadow:0 2px 14px rgba(0,0,0,.35)!important}
+html body #s-lobby .hero .zn-mkt{grid-area:mkt;display:flex!important;gap:0!important;margin:10px 0 0!important;padding:8px 0 0!important;border-top:1px solid rgba(244,230,196,.16)}
+html body #s-lobby .hero .zn-q{flex:1 1 0;min-width:0;display:flex!important;align-items:baseline;flex-wrap:wrap;column-gap:6px;padding:0 4px!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+html body #s-lobby .hero .zn-q + .zn-q{border-left:1px solid rgba(244,230,196,.16)!important;padding-left:12px!important}
+html body #s-lobby .hero .zn-q span{color:#B8B2DA!important;font-size:.62rem!important;font-weight:700;letter-spacing:.06em}
+html body #s-lobby .hero .zn-q b{display:inline!important;color:#FFFFFF!important;font-size:1rem!important;font-feature-settings:"tnum";letter-spacing:.01em}
+html body #s-lobby .hero .zn-q span.zn-up{color:#FF8E9E!important;font-size:.62rem!important}
+html body #s-lobby .hero .zn-q span.zn-dn{color:#8FB4FF!important;font-size:.62rem!important}
+/* 一覧：見出しの行はやめ、タブを一番上に */
+html body #s-lobby #zg-news .zn-head{display:none!important}
+html body #s-lobby #zg-news{padding:4px 12px 6px!important}
+html body #s-lobby #zg-news .zn-tabs{top:-4px!important;padding:8px 12px 6px!important;margin:0 -12px 2px!important}
+html body #s-lobby #zg-news .zn-tab.on{background:#1E2233!important}
+html body #s-lobby #zg-news a.zn-row{padding:8px 0!important}
+html body #s-lobby #zg-news a.zn-row:first-of-type{border-top:0!important}
+html body #s-lobby #zg-news .zn-rimg{width:76px!important;height:56px!important}
+html body #s-lobby #zg-news a.zn-it:active{opacity:.6}
+html body #s-lobby #zg-news a.zn-it:focus-visible,html body #s-lobby #zg-news .zn-tab:focus-visible{outline:2px solid #6D4DF2;outline-offset:2px}
+html body #s-lobby #zg-news::-webkit-scrollbar{width:0}
+html body #s-lobby ::selection{background:rgba(109,77,242,.25)}
 </style>
 </body>
 </html>
