@@ -8,6 +8,7 @@
 
    ■ 最新ニュース
    - GET  /news  徳島・事件事故・株価（日経平均・ドル円）。1分ごとに 先に 取っておく（?fresh=1 で 今すぐ）
+   - GET  /img?u=  v577: 今のニュースに載っている写真だけを渡す（スマホはニュースのサイトに直接つながらない）
 
    ■ 中継所（ntfy.sh と 同じ 受け答え。1日250通の せいげんが ない）
    - POST /r/{topic}                     本文（暗号文）を おく
@@ -363,9 +364,58 @@ function parseRss(xml) {
     if (src && t.endsWith(' - ' + src)) t = t.slice(0, -(' - ' + src).length);
     const d = Date.parse(tag(b, 'pubDate')) || 0;
     if (!t || !/^https:\/\//.test(u)) continue;
-    out.push({ t: t.slice(0, 120), u: u.slice(0, 600), s: (src || '').slice(0, 30), d });
+    const it = { t: t.slice(0, 120), u: u.slice(0, 600), s: (src || '').slice(0, 30), d };
+    const im = rssImage(b); if (im) it.i = im;   // v577: 記事の写真（RSS に入っている時）
+    out.push(it);
   }
   return out;
+}
+/* v577: ニュースの写真。RSS の media:content・media:thumbnail・enclosure、無ければ記事のページの og:image（上の数件だけ）。
+   スマホはニュースのサイトに直接つながらないので、写真もこのサーバーの /img から渡す（今のニュースに載っている写真だけ） */
+function rssImage(b) {
+  const m = /<(?:media:content|media:thumbnail)[^>]*\burl="([^"]+)"/i.exec(b) || /<enclosure[^>]*\burl="([^"]+)"[^>]*type="image\//i.exec(b) || /<enclosure[^>]*type="image\/[^"]*"[^>]*\burl="([^"]+)"/i.exec(b);
+  const u = m ? xmlText(m[1]) : '';
+  return /^https:\/\/[^\s"'<>]{4,600}$/.test(u) ? u : '';
+}
+const ogMem = new Map();   // 記事 → 写真（1日）
+async function ogImage(url) {
+  const c = ogMem.get(url); if (c && Date.now() - c.at < 86400000) return c.i;
+  let i = '';
+  try {
+    if (/^https:\/\/news\.google\.com\//.test(url)) throw 0;   // Google ニュースの記事は転送ページなので取れない
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (zatsugaku-news)', Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(3000), cf: { cacheTtl: 3600 } });
+    if (r.ok && /html/i.test(r.headers.get('content-type') || '')) {
+      const h = (await r.text()).slice(0, 200000);
+      const m = /<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)(?::src)?["'][^>]*content=["']([^"']+)["']/i.exec(h) || /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image|twitter:image)["']/i.exec(h);
+      if (m) { let u = xmlText(m[1]); try { u = new URL(u, r.url || url).href; } catch (e) { u = ''; } if (/^https:\/\//.test(u) && u.length <= 600) i = u; }
+    }
+  } catch (e) {}
+  if (ogMem.size > 300) ogMem.clear();
+  ogMem.set(url, { i, at: Date.now() });
+  return i;
+}
+async function addImages(n) {
+  const want = [];
+  for (const g of ['tokushima', 'jiken', 'keizai']) (n[g] || []).slice(0, 6).forEach(it => { if (!it.i) want.push(it); });
+  await Promise.all(want.slice(0, 14).map(async it => { const i = await ogImage(it.u); if (i) it.i = i; }));
+}
+function newsImageOk(u) {
+  const n = newsMem; if (!n) return false;
+  for (const g of ['tokushima', 'jiken', 'keizai']) for (const it of n[g] || []) if (it.i === u) return true;
+  return false;
+}
+async function handleImg(req, env) {
+  const u = new URL(req.url).searchParams.get('u') || '';
+  if (!newsMem) { try { const v = await box(env, 'news').get('v'); if (v) newsMem = v; } catch (e) {} }
+  if (!/^https:\/\//.test(u) || !newsImageOk(u)) return json({ ok: false, err: 'not in news' }, 404);
+  try {
+    const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0 (zatsugaku-news)', Accept: 'image/*' }, signal: AbortSignal.timeout(6000), cf: { cacheTtl: 86400, cacheEverything: true } });
+    const ct = r.headers.get('content-type') || '';
+    if (!r.ok || !/^image\/(jpeg|png|webp|gif|avif)/i.test(ct)) return json({ ok: false, err: 'bad image' }, 502);
+    const b = await r.arrayBuffer();
+    if (b.byteLength > 1500000) return json({ ok: false, err: 'too big' }, 413);
+    return new Response(b, { headers: { ...CORS, 'Content-Type': ct, 'Cache-Control': 'public, max-age=86400' } });
+  } catch (e) { return json({ ok: false, err: 'fetch failed' }, 502); }
 }
 async function getText(url) {
   const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (zatsugaku-news)', Accept: '*/*' }, signal: AbortSignal.timeout(4000), cf: { cacheTtl: 30 } });
@@ -450,6 +500,7 @@ async function refreshNews(env) {
     const fresh = await buildNews(prev);
     if (!fresh.got) return prev || null;
     delete fresh.got;
+    try { await addImages(fresh); } catch (e) {}
     newsMem = fresh;
     try { await b.put('v', fresh); } catch (e) {}
     return fresh;
@@ -627,6 +678,7 @@ export default {
       if (path.startsWith('/r/')) return await handleRelay(req, env, path.slice(3).split('/'), ctx);
       if (path === '/key' && req.method === 'GET') return json({ key: (await vapid(env)).pub, relay: 1 });
       if (path === '/news' && req.method === 'GET') return await handleNews(req, env, ctx);
+      if (path === '/img' && req.method === 'GET') return await handleImg(req, env);
       if (path === '/sub' && req.method === 'POST') return await handleSub(req, env);
       if (path === '/push' && req.method === 'POST') return await handlePush(req, env, ctx);
       if (path === '/seen' && (req.method === 'POST' || req.method === 'GET')) return await handleSeen(req, env);
