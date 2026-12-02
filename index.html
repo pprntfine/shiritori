@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v578</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v579</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v578</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v579</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -14696,6 +14696,45 @@ html body #s-lobby .hero::before{content:''!important;position:absolute;inset:0;
   radial-gradient(1.5px 1.5px at 90% 40%,rgba(255,255,255,.45),transparent),radial-gradient(2px 2px at 48% 18%,rgba(255,236,190,.55),transparent);z-index:0}
 html body #s-lobby .hero > *{position:relative;z-index:1}
 html body #s-lobby #zg-caster .zc-tk::before{content:'';position:absolute;left:50%;bottom:-6px;width:118px;height:18px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.45),rgba(0,0,0,0));z-index:-1}
+</style>
+<style id="v579-news">
+/* v579: 持ち主「もっとオシャレに」「ニュース欄が小さい。文字は小さくていいので一度にもっと見たい」。上を詰めて、ニュース欄を広く・行を細かく */
+html body:not(.in-play) header.bar{background:rgba(13,16,32,.92)!important;border-bottom:1px solid rgba(217,184,113,.25)!important;box-shadow:none!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html body:not(.in-play) header.bar .brand{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif!important;letter-spacing:.14em!important;color:#F4E6C4!important;font-weight:800!important}
+html body #s-lobby{padding:10px 12px 4px!important;gap:0!important}
+/* 上のカード：題と日付を1行、とー君と吹き出しを低く */
+html body #s-lobby .hero{margin:0 0 10px!important;padding:10px 12px 16px!important;border-radius:22px!important}
+html body #s-lobby .hero .zn-mast{position:absolute!important;top:12px;right:14px;margin:0!important;gap:8px;font-size:.62rem;z-index:2!important}
+html body #s-lobby .hero h1.chalk{text-align:left!important;font-size:1.32rem!important;letter-spacing:.16em!important;margin:0 0 6px 4px!important;line-height:1.6!important}
+html body #s-lobby #zg-caster.tk3d .zc-tk,html body #s-lobby #zg-caster .zc-tk{width:96px!important;height:96px!important;flex:none}
+html body #s-lobby #zg-caster .zc-bub{height:124px!important;min-height:124px!important;max-height:124px!important;padding:7px 11px 6px!important}
+html body #s-lobby #zg-caster .zc-txt{font-size:.74rem!important;line-height:1.48!important;margin:2px 0 0!important}
+html body #s-lobby #zg-caster .zc-tag{font-size:.58rem!important;padding:1px 7px!important;margin-bottom:2px!important}
+html body #s-lobby #zg-caster .zc-more{font-size:.62rem!important;margin-top:auto!important}
+html body #s-lobby #zg-caster .zc-dots{bottom:-10px!important}
+html body #s-lobby .hero{background-size:auto,96px 96px,100% 52px,auto,auto,auto!important;background-position:0 0,9% 72%,0 100%,0 0,0 0,0 0!important}
+/* ニュース欄：残りの高さを全部使う */
+html body #s-lobby #zg-news{margin:0 0 2px!important;padding:10px 12px 6px!important;border-radius:20px!important;min-height:0!important}
+html body #s-lobby #zg-news .zn-head{margin:0 0 6px!important}
+html body #s-lobby #zg-news .zn-head b{font-size:.9rem!important;border-left-width:3px}
+html body #s-lobby #zg-news #zn-at{font-size:.6rem!important}
+html body #s-lobby #zg-news .zn-mkt{flex-wrap:nowrap!important;gap:6px!important;margin:0 0 4px!important}
+html body #s-lobby #zg-news .zn-q{display:flex!important;flex-wrap:wrap;align-items:baseline;column-gap:6px;row-gap:0;padding:5px 9px!important;border-radius:10px!important;flex:1 1 0!important;min-width:0}
+html body #s-lobby #zg-news .zn-q span{font-size:.6rem!important}
+html body #s-lobby #zg-news .zn-q b{display:inline!important;font-size:.9rem!important;margin:0!important}
+html body #s-lobby #zg-news .zn-q span.zn-up,html body #s-lobby #zg-news .zn-q span.zn-dn{font-size:.6rem!important;width:100%}
+html body #s-lobby #zg-news .zn-tabs{top:-10px!important;margin:0 -12px 4px!important;padding:6px 12px!important;gap:5px!important}
+html body #s-lobby #zg-news .zn-tab{height:26px!important;padding:0 11px!important;font-size:.68rem!important}
+html body #s-lobby #zg-news a.zn-feat{border-radius:14px!important;margin:2px 0 4px!important}
+html body #s-lobby #zg-news .zn-fimg{aspect-ratio:2/1!important}
+html body #s-lobby #zg-news .zn-ftx{padding:26px 11px 8px!important}
+html body #s-lobby #zg-news .zn-ftx b{font-size:.86rem!important;line-height:1.4!important}
+html body #s-lobby #zg-news a.zn-row{gap:10px!important;padding:7px 0!important}
+html body #s-lobby #zg-news .zn-rtx b{font-size:.8rem!important;line-height:1.42!important;-webkit-line-clamp:2!important;font-weight:700!important}
+html body #s-lobby #zg-news .zn-rimg{width:68px!important;height:50px!important;border-radius:8px!important}
+html body #s-lobby #zg-news a.zn-it small{margin-top:2px!important;font-size:.6rem!important;gap:5px!important}
+html body #s-lobby #zg-news .zn-cat{font-size:.54rem!important;padding:0 5px!important;border-radius:4px!important}
+html body #s-lobby .verline{margin:2px 0 0!important;padding:2px 0!important;font-size:.6rem!important}
 </style>
 </body>
 </html>
