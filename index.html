@@ -1429,7 +1429,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v574</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v575</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1503,7 +1503,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v574</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v575</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -1740,7 +1740,7 @@ body .bar::after{
       <p class="zs-desc">入力欄の左のマイクで話すと、言葉に合う絵文字（おはよう→☀️、ありがとう→🙏 など）を文の終わりに付けます。送る前に消すこともできます。</p>
         <div class="zs-row zs-bgrow"><span class="zs-lab">トークの背景</span></div>
       <div id="pf-bg-pick" class="zg-bgpick"></div>
-      <p class="zs-desc">トーク画面の背景の色を選べます。このスマホだけに効きます（相手の画面は変わりません）。</p>
+      <p class="zs-desc">トーク画面の背景の色を選べます。選んだ色は相手の画面にも同じように変わります。</p>
         <div class="zs-row"><span class="zs-lab">リンクを開くブラウザ</span><button type="button" class="ph zs-tg zs-br" id="pf-link-br">標準</button></div>
       <p class="zs-desc">メッセージの中のアドレス（https://…）を押すと、ここで選んだブラウザで開きます。開いたページは、そのブラウザの履歴に残ります。アプリに戻ると、いつもどおりトップ画面になります。</p>
   </section>
@@ -2350,7 +2350,7 @@ var confirmedHostMessages=new WeakSet();
 function roomPeerAllowed(id){ return typeof id==='string'&&id.length>0&&id.length<=180&&S.me&&id!==S.me.id; }
 function pinnedJoin(req,m){ return !!(req&&req.did===m.from&&req.pub===m.pub); }
 var HANDSHAKE_TYPES=Object.freeze({join:1,in2:1,in3:1,deny:1,full:1,expired:1,ping:1,ob:1,nettest:1,'nettest-ok':1});
-var PRIV=Object.freeze({reaction:1,'reaction-ack':1,recall:1,'recall-ack':1,purge:1,'live-on':1,'live-see':1,'live-off':1,igh:1,chats:1,chat:1,photo:1,attachment:1,'att-part':1,'photo-chunk':1,'photo-ref':1,'photo-again':1,'photo-miss':1,'photo-hq':1,'chat-open':1,'app-live':1,read:1,ack:1,prof:1,unpair:1,rtc2:1,rtc:1,'rtc-bye':1,'call-no':1,'rtc-sdp':1,'rtc-ice':1,'live-jpg':1,'live-ctl':1,'live-frame':1,'live-audio':1,call:1,'call-end':1,rang:1});
+var PRIV=Object.freeze({reaction:1,'reaction-ack':1,recall:1,'recall-ack':1,purge:1,'live-on':1,'live-see':1,'live-off':1,igh:1,chats:1,chat:1,photo:1,attachment:1,'att-part':1,'photo-chunk':1,'photo-ref':1,'photo-again':1,'photo-miss':1,'photo-hq':1,'chat-open':1,'app-live':1,read:1,ack:1,prof:1,unpair:1,rtc2:1,rtc:1,'rtc-bye':1,'call-no':1,'rtc-sdp':1,'rtc-ice':1,'live-jpg':1,'live-ctl':1,'live-frame':1,'live-audio':1,call:1,'call-end':1,rang:1,bg:1,'bg-ack':1});
 var outboundScopes=new WeakMap(), inboundScopes=new WeakMap();
 var privateTimers=new Set(), privateAborts=new Set(), photoScopes=Object.create(null);
 /* v452: つなぎなおした あとは 入室の ときの「あいず」が 作れない。かわりに 2人の 鍵から「かぎの しるし」を 作る（2台で 同じなら 同じ 鍵） */
@@ -5665,7 +5665,7 @@ function zgQnoBell(q){ var x=String(q||'').replace(/^\?/,'').split('&').filter(f
 function ntfyKeep(t){
   if(!t) return false;
   if(t==='chat-open') return false;   /* v265: 「ひらいた」は スマホの 控え('po')に のこるので 中継所には のこさない（1日250通を 節約） */
-  var K={chats:1,recall:1,purge:1,unpair:1,prof:1,join:1,ok:1,eject:1,bye:1,full:1,hi2:1};
+  var K={bg:1,chats:1,recall:1,purge:1,unpair:1,prof:1,join:1,ok:1,eject:1,bye:1,full:1,hi2:1};
   return K[t]===1;
 }
 function paintPeerOpenBtn(){ try{ var b=document.getElementById('pf-peeropen'); if(b) b.textContent=peerOpenOn()?'オン':'オフ'; }catch(e){} }
@@ -7215,6 +7215,32 @@ setInterval(function(){ try{ if(document.visibilityState==='visible') clClearFlu
   if(!S.linked||!S.sealed||!Net.topic||!Net.key) return;   /* つながるまで待つ（最大約3分） */
   localStorage.setItem('zg.clclear_boot','1'); clearInterval(iv); clClearAsk(Date.now());
 }catch(e){} },5000); })();
+/* v575: トークの背景の色を2人でそろえる（持ち主「どちらかが色を変えたら相手も変えて」）。新しい方（at）が勝つ。相手が受け取るまで10分ごとに送る（最大3日） */
+var BGS_KEY='zg_bg_out';
+function bgsLoad(){ try{ var o=JSON.parse(localStorage.getItem(BGS_KEY)||'null'); if(o&&typeof o.at==='number'&&typeof o.c==='string'&&Date.now()-o.at<3*24*3600*1000) return o; }catch(e){} return null; }
+function bgsStore(o){ try{ if(o) localStorage.setItem(BGS_KEY,JSON.stringify(o)); else localStorage.removeItem(BGS_KEY); }catch(e){} }
+function bgShare(c,at){ if(!/^[a-z]{2,10}$/.test(String(c||''))) return; bgsStore({c:c,at:at,last:0}); bgShareFlush(true); }
+function bgShareFlush(force){
+  try{
+    if(!S.linked||!S.sealed||!Net.topic||!Net.key||navigator.onLine===false) return;
+    var o=bgsLoad(); if(!o){ bgsStore(null); return; }
+    if(!force&&Date.now()-(o.last||0)<10*60*1000) return;
+    o.last=Date.now(); bgsStore(o);
+    Net.send({t:'bg',c:o.c,at:o.at});
+  }catch(e){}
+}
+window.__zgBgShare=bgShare;
+setInterval(function(){ try{ if(document.visibilityState==='visible') bgShareFlush(false); }catch(e){} },60000);
+function receiveBg(m){
+  if(!S.sealed||m.__legacy||!S.opp||m.from!==S.opp.id||m.from===S.me.id) return;
+  var c=String(m.c||''), at=+m.at; if(!/^[a-z]{2,10}$/.test(c)||!(at>0)||at>Date.now()+10*60*1000) return;
+  Net.send({t:'bg-ack',at:at,__noStore:1});
+  var mine=0; try{ mine=+(localStorage.getItem('zg_bg_at')||0); }catch(e){}
+  if(at<=mine) return;   /* こちらの方が新しく変えた */
+  try{ localStorage.setItem('zg_bg_color',c); localStorage.setItem('zg_bg_at',String(at)); }catch(e){}
+  var o=bgsLoad(); if(o&&o.at<at) bgsStore(null);
+  try{ window.__zgApplyBg&&window.__zgApplyBg(); }catch(e){}
+}
 async function receiveClClear(m){
   if(!S.sealed||m.__legacy||!S.opp||m.from!==S.opp.id||m.from===S.me.id) return;
   var at=+m.at; if(!(at>0)||at>Date.now()+10*60*1000) return;
@@ -10704,6 +10730,13 @@ Net.onMsg=async function(m){
       if(S.isHost!==true||m.from===S.me.id) break;
       try{ (Array.isArray(m.items)?m.items:[]).slice(0,40).forEach(function(it){ if(it&&validDeletionId(it.m)&&typeof it.a==='number') mtMark(it.m,'rg',it.a); }); }catch(e){}
       break;
+    case 'bg':   /* v575 */
+      if(m.from===S.me.id) break;
+      receiveBg(m);
+      break;
+    case 'bg-ack':   /* v575 */
+      if(S.opp&&m.from===S.opp.id){ var __b=bgsLoad(); if(__b&&+m.at>=__b.at) bgsStore(null); }
+      break;
     case 'cl-clear':   /* v534 */
       if(m.from===S.me.id) break;
       receiveClClear(m);
@@ -13945,8 +13978,9 @@ html.bg40 #pane-chat::before,html.bg40 body::before{content:none!important}
   function bgColorGet(){ var id=bgColorId(); for(var i=0;i<BG_COLORS.length;i++) if(BG_COLORS[i][0]===id) return BG_COLORS[i][2]; return '#B9CDE5'; }
   function bgPickPaint(){ var box=document.getElementById('pf-bg-pick'); if(!box) return; var id=bgColorId();
     if(!box.firstChild){ var h=''; for(var i=0;i<BG_COLORS.length;i++){ var c=BG_COLORS[i]; h+='<button type="button" class="zg-bgsw" data-bg="'+c[0]+'" aria-label="'+c[1]+'"><i style="background:'+c[2]+'"></i><span>'+c[1]+'</span></button>'; } box.innerHTML=h;
-      box.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('.zg-bgsw'); if(!b) return; try{ localStorage.setItem('zg_bg_color',b.getAttribute('data-bg')); }catch(er){} bgPickPaint(); applyBg(); }); }
+      box.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('.zg-bgsw'); if(!b) return; var c=b.getAttribute('data-bg'), at=Date.now(); try{ localStorage.setItem('zg_bg_color',c); localStorage.setItem('zg_bg_at',String(at)); }catch(er){} bgPickPaint(); applyBg(); try{ window.__zgBgShare&&window.__zgBgShare(c,at); }catch(er){} }); }
     var bs=box.querySelectorAll('.zg-bgsw'); for(var j=0;j<bs.length;j++) bs[j].classList.toggle('on',bs[j].getAttribute('data-bg')===id); }
+  window.__zgApplyBg=function(){ applyBg(); bgPickPaint(); };
   function applyBg(){
     try{
       var s=seasonOf((new Date()).getMonth()+1);
