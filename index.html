@@ -1429,7 +1429,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v573</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v574</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1503,7 +1503,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v573</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v574</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -1738,6 +1738,9 @@ body .bar::after{
       <p class="zs-desc">相手が読んでから15分たつと、自分と相手の両方のスマホから消えます。元に戻すことはできません。対象は、オンにしたあとで既読になったメッセージだけです。相手がつながっていないあいだに読んだ場合は、つながった時点から15分を数えます。スクリーンショットは防げません。</p>
         <div class="zs-row"><span class="zs-lab">音声入力に絵文字を付ける</span><button type="button" class="ph zs-tg" id="pf-voice-emo">オン</button></div>
       <p class="zs-desc">入力欄の左のマイクで話すと、言葉に合う絵文字（おはよう→☀️、ありがとう→🙏 など）を文の終わりに付けます。送る前に消すこともできます。</p>
+        <div class="zs-row zs-bgrow"><span class="zs-lab">トークの背景</span></div>
+      <div id="pf-bg-pick" class="zg-bgpick"></div>
+      <p class="zs-desc">トーク画面の背景の色を選べます。このスマホだけに効きます（相手の画面は変わりません）。</p>
         <div class="zs-row"><span class="zs-lab">リンクを開くブラウザ</span><button type="button" class="ph zs-tg zs-br" id="pf-link-br">標準</button></div>
       <p class="zs-desc">メッセージの中のアドレス（https://…）を押すと、ここで選んだブラウザで開きます。開いたページは、そのブラウザの履歴に残ります。アプリに戻ると、いつもどおりトップ画面になります。</p>
   </section>
@@ -13936,6 +13939,14 @@ html.bg40 #pane-chat::before,html.bg40 body::before{content:none!important}
       return seed%10;
     }catch(e){ return 0; }
   }
+  /* v574: 背景の色（シンプルな単色だけ。持ち主「イラスト付きはいらない」） */
+  var BG_COLORS=[['sky','水色','#B9CDE5'],['white','白','#FFFFFF'],['gray','グレー','#E3E6EB'],['cream','クリーム','#F3EEE3'],['yellow','レモン','#F8F0C6'],['pink','ピンク','#F6DCE3'],['mint','ミント','#D6ECDD'],['lav','ラベンダー','#E2DCF5']];
+  function bgColorId(){ var id=''; try{ id=localStorage.getItem('zg_bg_color')||''; }catch(e){} for(var i=0;i<BG_COLORS.length;i++) if(BG_COLORS[i][0]===id) return id; return 'sky'; }
+  function bgColorGet(){ var id=bgColorId(); for(var i=0;i<BG_COLORS.length;i++) if(BG_COLORS[i][0]===id) return BG_COLORS[i][2]; return '#B9CDE5'; }
+  function bgPickPaint(){ var box=document.getElementById('pf-bg-pick'); if(!box) return; var id=bgColorId();
+    if(!box.firstChild){ var h=''; for(var i=0;i<BG_COLORS.length;i++){ var c=BG_COLORS[i]; h+='<button type="button" class="zg-bgsw" data-bg="'+c[0]+'" aria-label="'+c[1]+'"><i style="background:'+c[2]+'"></i><span>'+c[1]+'</span></button>'; } box.innerHTML=h;
+      box.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('.zg-bgsw'); if(!b) return; try{ localStorage.setItem('zg_bg_color',b.getAttribute('data-bg')); }catch(er){} bgPickPaint(); applyBg(); }); }
+    var bs=box.querySelectorAll('.zg-bgsw'); for(var j=0;j<bs.length;j++) bs[j].classList.toggle('on',bs[j].getAttribute('data-bg')===id); }
   function applyBg(){
     try{
       var s=seasonOf((new Date()).getMonth()+1);
@@ -13943,19 +13954,20 @@ html.bg40 #pane-chat::before,html.bg40 body::before{content:none!important}
       if(!u) return;
       var root=document.documentElement;
       var v='linear-gradient(rgba(255,255,255,.10),rgba(255,255,255,.10)),url("'+u+'")';
-      v='linear-gradient(#B9CDE5,#B9CDE5),linear-gradient(#B9CDE5,#B9CDE5)';   /* v573: 持ち主「シンプル」→水色（LINE に近い色）。絵（BG_ONE）は残しているので、戻す時はこの1行を消す */
+      var bc=bgColorGet();   /* v574: 設定「トークの背景」で選んだ色（端末ごと。既定は v573 の水色）。絵（BG_ONE）は使わない */
+      v='linear-gradient('+bc+','+bc+'),linear-gradient('+bc+','+bc+')';
       if(root.getAttribute('data-bg40')===v) return;
       root.setAttribute('data-bg40',v);
       root.style.setProperty('--bg40-img',v);
       root.classList.add('bg40');
       var st=document.getElementById('bg40-live');
       if(!st){ st=document.createElement('style'); st.id='bg40-live'; (document.head||document.documentElement).appendChild(st); }
-      st.textContent='html.bg40 body,html.bg40 #pane-chat,html.bg40 #chat,html.bg40 #chat-log,html.bg40 .line-chat{background-image:'+v+'!important;background-size:100% 100%,cover!important;background-position:0 0,center calc(100% + 14vh)!important;background-repeat:no-repeat!important;background-color:#FFD3BA!important}';
+      st.textContent='html.bg40 body,html.bg40 #pane-chat,html.bg40 #chat,html.bg40 #chat-log,html.bg40 .line-chat{background-image:'+v+'!important;background-size:100% 100%,cover!important;background-position:0 0,center calc(100% + 14vh)!important;background-repeat:no-repeat!important;background-color:'+bc+'!important}';
     }catch(e){}
   }
   function boot(){
     if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',boot); return; }
-    applyBg();
+    applyBg(); bgPickPaint();
   }
   boot();
   document.addEventListener('visibilitychange',function(){ if(!document.hidden) applyBg(); });
@@ -13963,6 +13975,12 @@ html.bg40 #pane-chat::before,html.bg40 body::before{content:none!important}
 </script>
 
 <style id="v447-polish">
+/* v574: トークの背景の色を選ぶ（設定） */
+html body .zg-bgpick{display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:8px!important;margin:2px 0 6px!important}
+html body .zg-bgpick .zg-bgsw{display:flex!important;flex-direction:column!important;align-items:center!important;gap:3px!important;background:none!important;border:0!important;padding:2px 0!important;min-height:0!important;height:auto!important;box-shadow:none!important;color:#4A5060!important;font-size:.7rem!important;font-weight:600!important;letter-spacing:0!important}
+html body .zg-bgpick .zg-bgsw i{display:block!important;width:40px!important;height:40px!important;border-radius:50%!important;border:1px solid rgba(0,0,0,.14)!important;box-sizing:border-box!important}
+html body .zg-bgpick .zg-bgsw.on i{outline:3px solid #6D4DF2!important;outline-offset:2px!important}
+html body .zg-bgpick .zg-bgsw.on span{color:#4B2ED6!important;font-weight:800!important}
 /* v569: トップの 3D とー君（絵に動きが入っているので CSS の揺れ・机・マイクは止める） */
 html body #s-lobby #zg-caster.tk3d .zc-tk{width:132px!important;height:132px!important}
 html body #s-lobby #zg-caster.tk3d .zc-desk{display:none!important}

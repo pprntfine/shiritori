@@ -1,4 +1,4 @@
-# とー君ニュース（旧 雑学王 / zatsugakuou）引き継ぎメモ  ― 現在 v573
+# とー君ニュース（旧 雑学王 / zatsugakuou）引き継ぎメモ  ― 現在 v574
 
 ## これは何か
 見た目は「とー君ニュース」（ニュースアプリ。v460 までは「雑学クイズ」アプリ）。中身は **2人専用の暗号化チャット**（メッセージ・写真・ライブ映像・電話）。
@@ -334,6 +334,8 @@
   直し: `delChatAll` で消すメッセージの id（mid・写真/ファイルは `p:`pid も）を持ち主ごとに `deletionRemember`、送信待ち（`S.outbox`・`S.inflight`）も空にする。`deletionRemember` は上限4096を超えたら止まらず古い印から捨てる（以前は止まってそれ以降の削除が記録されなかった）。
   delchat_redeliver（新規、MODE=peer/own/inbox）・delchat_calllog・relay_basic・send_status・purge_loop・orphan_resend・vanish_unseen・no_leftover・big_video 通過。**消した人のスマホで効く（上げた人だけ）**。
 - v573 「背景変更したい」「シンプル」→見本4つ（tools/bg_choices.png）から「水色」（持ち主）。トーク画面の背景を絵（`BG_ONE`、2人の絵）から水色 `#B9CDE5` に。`applyBg` の `v` を水色のグラデーションにしただけ（`BG_ONE` は残置、戻す時はその1行を消す）。画面で確認（tools/bg_now.png）。relay_basic 通過。**上げた人の画面だけ変わる**。
+- v574 「何枚か選択できるようにして。イラスト付きはいらない。シンプルカラーを数枚」（持ち主）。設定の「トーク」に「トークの背景」（`#pf-bg-pick`、丸い色見本8つ: 水色・白・グレー・クリーム・レモン・ピンク・ミント・ラベンダー）。押すとすぐ変わる（保存ボタン不要）。
+  端末ごと（localStorage `zg_bg_color`、既定は水色）。背景のスクリプト（`BG_COLORS`・`bgColorGet`・`bgPickPaint`・`applyBg`）。画面で確認（tools/bg_pick.png）。relay_basic 通過。**上げた人の画面だけ変わる**。
 - 2026-11-29 持ち主の了承で、公開フォルダに残っていた古い版のコピーを削除（`index (2)〜(7).html`・`index-10.html`・`index-v172.html`・`index-v321.html`・`download`＝古い版の HTML・`diff-v20x.txt`・使っていない画像 `plog.png`）。
   同じアドレスで開かれると、同じ保存場所を古い作りで書き換えるおそれがあった。git の履歴には残る。アプリの版は変えていない（更新は不要）。
 - Worker に「1日に保存する数のブレーキ」`SOFT_STORE`（既定8000件/日、`env.SOFT_STORE` で変えられる）を作成済み・**未公開。2026-11-19 持ち主「いったんはブレーキはいらない」→ 既定は `SOFT_STORE = 0`（無効）にした**。使う時は 8000 などにして Worker を書き込む（説明済みのデメリット: かかった日は、相手が閉じている間のメッセージが通知か2人同時に開いた時の送り直し〈最大約10分〉で届く。送った側には送信済みと出る）。超えた分は保存せず流すだけ（中継所ごと止まるより良い）。数は kv `cnt:日付` に「総数|保存数」。手元の wrangler で上限3 → 6通中3通だけ保存を確認。
