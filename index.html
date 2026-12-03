@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v584</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v585</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v584</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v585</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -4802,7 +4802,7 @@ async function zgPasskeyCheck(id){
 /* ===== v584: Android はアプリの中のカメラで顔を見分ける（持ち主「Android も顔認証で大丈夫」。スマホの本人確認だと Xiaomi などは指紋になる）。
    部品は face/（face-api.js・MIT。使う時だけ読み込む）。顔の特徴（128個の数）だけを localStorage zg_face1 に置き、写真は残さない。
    写真や動画を見せて通る弱点は持ち主に説明済み。予備に指紋・画面ロックも登録できる（顔が通らない時に締め出されない） */
-function zgFaceCamMode(){ try{ return myOS()!=='iPhone'; }catch(e){ return true; } }
+function zgFaceCamMode(){ return false; }   /* v585: 持ち主が「2」（スマホに元からある本人確認）を選んだので、カメラで見分ける形は使わない（コードと face/ は残置。戻す時は myOS()!=='iPhone' に） */
 var FaceCam={ready:null, st:null, el:null, stop:false,
   load:function(){
     if(this.ready) return this.ready;
@@ -4889,7 +4889,7 @@ var faceBusy=false;
 async function zgFaceVerify(){
   var o=zgFaceGet(); if(!o) return true;
   if(faceBusy) return false; faceBusy=true;
-  try{ return (o.mode==='cam')?await zgFaceCamVerify(o):await zgPasskeyCheck(o.id); }
+  try{ return o.id?await zgPasskeyCheck(o.id):await zgFaceCamVerify(o); }   /* v585: スマホの本人確認があればそちら。v584 でカメラだけ登録した分は、オフにするまでカメラ */
   finally{ faceBusy=false; }
 }
 async function zgFaceToggle(){
