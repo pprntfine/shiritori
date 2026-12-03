@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v587</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v588</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v587</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v588</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -2849,7 +2849,7 @@ var Net={
     var pushP=null;
     /* v219: 削除の合図は通知を出すベルに載せない。本文だけ従来の通知経路を使う。 */
     /* v493: 受領待ちの送り直し（約20秒ごと）のたびに新しい暗号文で通知していた（2通で通知6件）。同じメッセージ(mid)の通知は1回だけ */
-    if(env&&(env.t==='chats'||env.t==='chat')&&!env.__pushOk&&!pushMidsAllDone(env)&&!peerViewing()){ try{ pushP=pushToPeer(body).then(function(ok){ if(ok){ env.__pushOk=1; pushMidsMark(env); if(env.t==='chats') markPushAcked(env); } return ok; }); }catch(e){} }
+    if(env&&(env.t==='chats'||env.t==='chat')&&!env.__pushOk&&!pushMidsAllDone(env)&&!peerViewing()){ try{ seenMidNote(body,env); }catch(e){} try{ pushP=pushToPeer(body).then(function(ok){ if(ok){ env.__pushOk=1; pushMidsMark(env); if(env.t==='chats') markPushAcked(env); } return ok; }); }catch(e){} }
     /* v540: 相手に通知を送る時は、中継所に置く時にも相手の通知の とおりみち（bell）を添える。中継所がメッセージを受け取った時点で
        中継所からも通知を出すので、このスマホの /push が途中で止まっても（アプリを閉じた・電波が切れた）通知は出る。同じ暗号文なので2回は鳴らない */
     if(env) env.__bellQ='';   /* 送り直し（通知しない時）には添えない */
@@ -5920,7 +5920,9 @@ function mtMarkIn(mid,k,v){
 }
 /* v557: ホスト: 自分のスマホ（sw.js）で通知が出た時刻（rg）と、アプリが閉じた時刻（zg_nclose）を、相手のメッセージに結びつける */
 var hostRgBusy=false;
+var seenPollAt=0;
 async function hostRangSync(){
+  try{ if(S.isHost===true&&Date.now()-seenPollAt>9000){ seenPollAt=Date.now(); seenApplyToMt(); seenPoll(); } }catch(e){}   /* v588 */
   if(hostRgBusy||S.isHost!==true||!window.caches) return; hostRgBusy=true;
   try{
     var mp={}; try{ mp=JSON.parse(localStorage.getItem(RG_MAP)||'{}')||{}; }catch(e){}
@@ -11988,6 +11990,36 @@ async function seenCfgSave(){
 function seenWaitLoad(){ try{ var l=JSON.parse(localStorage.getItem('zg_seen_wait')||'[]'); return Array.isArray(l)?l.filter(function(x){ return x&&typeof x.k==='string'&&+x.t>0; }):[]; }catch(e){ return []; } }
 function seenWaitSave(l){ try{ localStorage.setItem('zg_seen_wait',JSON.stringify(l.slice(-40))); }catch(e){} }
 var seenPollT=null;
+/* v588: 持ち主「なぜ鳴った時刻は分からないの？」。相手の sw.js は通知を出した瞬間に /seen へ合図（暗号文の末尾32文字・時刻）を返している（v568）。
+   前はこの合図を「届いたか」の判定にしか使わず、メッセージの時刻の「🔔 通知が鳴った」は相手がアプリを開いた時の rang だけだった＝開くまで「まだ届いていません」。
+   → 送る時に暗号文の末尾→どのメッセージ（mid）かを覚え（localStorage zg_seen_mid）、/seen の合図が返ったらその時刻を「鳴った」に入れる。
+      覚えていない分（この版より前に送った分）は、送った時刻の近い自分のメッセージ（20秒以内）に入れる */
+var SEEN_MID='zg_seen_mid';
+function seenMidNote(body,env){
+  if(S.isHost!==true||typeof body!=='string') return;
+  var b=body.replace(/^zgm:\d+:/,''); if(!/^[A-Za-z0-9_-]{40,}$/.test(b)) return;
+  var ids=pushMidsOf(env).filter(validDeletionId).slice(0,16); if(!ids.length) return;
+  var mp={}; try{ mp=JSON.parse(localStorage.getItem(SEEN_MID)||'{}')||{}; }catch(e){ mp={}; }
+  mp[b.slice(-32)]={i:ids,t:Date.now()};
+  var ks=Object.keys(mp); if(ks.length>80){ ks.sort(function(a,c){ return (mp[a].t||0)-(mp[c].t||0); }); ks.slice(0,ks.length-80).forEach(function(k){ delete mp[k]; }); }
+  try{ localStorage.setItem(SEEN_MID,JSON.stringify(mp)); }catch(e){}
+}
+function seenApplyToMt(){
+  try{
+    if(S.isHost!==true) return;
+    var mp={}; try{ mp=JSON.parse(localStorage.getItem(SEEN_MID)||'{}')||{}; }catch(e){}
+    var outs=mtLoad().filter(function(e){ return e&&e.d==='out'; });
+    seenWaitLoad().forEach(function(x){
+      if(!x.a) return;
+      var e=mp[x.k];
+      if(e&&Array.isArray(e.i)&&e.i.length){ e.i.forEach(function(mid){ mtMark(mid,'rg',x.a); }); return; }
+      /* 覚えていない分: 送った時刻（x.t＝通知を送れた時刻）の前20秒以内で一番近い、まだ鳴った時刻の無い自分のメッセージ */
+      if(outs.some(function(o){ return o.rg===x.a; })) return;   /* もう入れた合図 */
+      var best=null; outs.forEach(function(o){ var d=x.t-o.at; if(d>=-2000&&d<=20000&&!o.rg&&(!best||Math.abs(d)<Math.abs(x.t-best.at))) best=o; });
+      if(best){ mtMark(best.m,'rg',x.a); best.rg=x.a; }
+    });
+  }catch(e){}
+}
 function seenWaitAdd(payload){
   try{
     if(S.isHost!==true) return;
@@ -12012,6 +12044,7 @@ async function seenPoll(){
     var got=0; l=seenWaitLoad();
     l.forEach(function(x){ if(!x.a&&m[x.k]){ x.a=m[x.k]; if(!got||x.t<got) got=x.t; } });
     if(got){ seenWaitSave(l); try{ if(!localStorage.getItem('zg_seen_cap')) localStorage.setItem('zg_seen_cap',String(got)); }catch(e){} }   /* 合図が返った最初の通知の時刻から後だけを見る */
+    seenApplyToMt();   /* v588 */
     seenCheck();
   }catch(e){}
 }
