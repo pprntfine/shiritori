@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v586</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v587</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v586</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v587</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -3722,12 +3722,23 @@ setInterval(function(){
   try{ if(Net.open&&Date.now()-(Net.lastAlive||0)>30000){ Net.open=false; Net.closeStream(); Net.startPoll(); Net.openStream(); } }catch(e){}
 },30000);
 function note(msg,el){ var t=$(el||'#note'); if(t) t.textContent=msg||''; }
+/* v587: 持ち主「アプリを開いた時に相手の緑ランプが1秒ほど点く」。原因: 自分の通信がつながった時（setNet('open')）に相手がいるかを見ずに緑にし、
+   5秒ごとの見回り（peerPresenceTick）が「相手はいない」と見て消していた。さらに相手の合図がまだ1つも無い時（live=0）も「いる」扱いだった。
+   → 緑は相手の合図が70秒以内にある時だけ。ホストは相手（ゲスト）の「生きてる」合図を受け取るので、合図が無ければ消したまま。
+      ゲストはホストからの合図が来ない作りなので、今までどおり（つながっていれば緑） */
+function peerLampOn(){
+  try{
+    var live=Math.max(+(window.__zgsPeerLast||0)||0,+(window.__zgsPeerLive||0)||0);
+    if(!live) return S.isHost!==true;
+    return Date.now()-live<70000;
+  }catch(e){ return false; }
+}
 function setNet(state){
   try{ var dt=$('#lh-dot'); if(dt) dt.classList.toggle('on',state==='open'&&(Fast.open||Net.open)); }catch(e){}
   if(state==='open'&&(S.paired||S.linked)&&!S._profSent){ S._profSent=true; setTimeout(sendProf,1500); }
   var n=$('#net'); n.classList.remove('on','lost');
   /* v283: 文字は 書かない（ランプだけ） */
-  if(state==='open'){ n.classList.add('on'); setTimeout(resendUndelivered,1200);
+  if(state==='open'){ if(peerLampOn()) n.classList.add('on'); setTimeout(resendUndelivered,1200);
     try{ if(window.__openPending){ var __op=window.__openPending; window.__openPending=null; if(Date.now()-__op.at<300000) sendAppOpen(__op.r); } }catch(e){}   /* v284: あずけた 起動合図を 先に */
     /* v439: 再接続そのものでは開封を通知しない */ }
   else if(state==='lost'){ n.classList.add('lost'); }
@@ -6186,7 +6197,7 @@ function peerPresenceTick(){   /* v183: 「つながり中」ランプを あい
     var n=$('#net'); if(!n) return;
     if(!(Fast.open||Net.open)) return;
     var live=Math.max(+(window.__zgsPeerLast||0)||0,+(window.__zgsPeerLive||0)||0);
-    var on=!live||(Date.now()-live<70000);
+    var on=peerLampOn();   /* v587 */
     try{ if(S.__pWasOn&&!on&&live) plogAdd('off'); S.__pWasOn=!!on; }catch(e){}   /* v185: きえた も 履歴に */
     if(n.classList.contains('on')&&!on){ n.classList.remove('on'); n.classList.add('lost'); }   /* v283: 文字は 出さない */
     else if(!n.classList.contains('on')&&on&&Net.open){ n.classList.remove('lost'); n.classList.add('on'); try{ if(chatOnScreen()) maybeSendRead(true); }catch(e){} }   /* v232: つながった すぐ後に なくなった 既読を 立て直す */
@@ -10896,6 +10907,7 @@ Net.onMsg=async function(m){
       var wasLive=+(window.__zgsPeerLive||0)||0;   /* v185 */
       window.__zgsPeerLive=Date.now();
       try{ sessionStorage.setItem('zg_peer_live',String(window.__zgsPeerLive)); }catch(e){}
+      try{ setTimeout(peerPresenceTick,0); }catch(e){}   /* v587: 相手が来たらすぐ緑に */
       try{ if(S.isHost===true&&Date.now()-wasLive>90000) peerChatOpen(m.at,false,'guess'); }catch(e){}   /* v271: ホストだけ */   /* v185/v266/v267: しばらく とだえていた あとの あたらしい いきは「推定」として 記録だけ（通知は しない） */
       break;
 
