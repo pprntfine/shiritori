@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="とー君ニュース">
 <meta name="theme-color" content="#5B3DF5">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'none'; connect-src https://ntfy.sh wss://ntfy.sh https://*.workers.dev wss://*.workers.dev wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; worker-src 'self'; img-src 'self' data:; media-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'none'; connect-src 'self' https://ntfy.sh wss://ntfy.sh https://*.workers.dev wss://*.workers.dev wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; worker-src 'self'; img-src 'self' data:; media-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta http-equiv="Cache-Control" content="no-store">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v583</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v584</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v583</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v584</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -4771,48 +4771,147 @@ function tapSecret(){
 }
 /* ===== v582: 顔認証（スマホの顔認証・指紋。WebAuthn のこの端末の認証器）。バージョン欄を3秒長押しでオン・オフ（localStorage zg_face1、次回以降も続く） ===== */
 var FACE_KEY='zg_face1';
-function zgFaceGet(){ try{ var o=JSON.parse(localStorage.getItem(FACE_KEY)||'null'); if(o&&o.on&&typeof o.id==='string'&&o.id) return o; }catch(e){} return null; }
+function zgFaceGet(){ try{ var o=JSON.parse(localStorage.getItem(FACE_KEY)||'null'); if(o&&o.on&&((typeof o.id==='string'&&o.id)||(o.mode==='cam'&&Array.isArray(o.d)&&o.d.length===128))) return o; }catch(e){} return null; }
 function zgB64u(buf){ var b=new Uint8Array(buf), s=''; for(var i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function zgUnB64u(s){ s=String(s).replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; var b=atob(s), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
 async function zgFaceAvail(){ try{ return !!(window.PublicKeyCredential&&navigator.credentials&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }catch(e){ return false; } }
 function zgFaceGuard(){ window.__zgPicking=Date.now(); }   /* 認証の画面が出ている間に「裏に回った」と見てトップへ戻さない */
-async function zgFaceRegister(){
+/* スマホの本人確認（WebAuthn）。iPhone は Face ID、Android は指紋・画面ロック（顔は機種しだい） */
+async function zgPasskeyCreate(){
   zgFaceGuard();
   try{
     var cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'とー君ニュース'},
       user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'tokun-news',displayName:'とー君ニュース'},
       pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
       authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged',requireResidentKey:false},timeout:60000,attestation:'none'}});
-    if(!cred||!cred.rawId) return false;
-    localStorage.setItem(FACE_KEY,JSON.stringify({on:1,id:zgB64u(cred.rawId),at:Date.now()}));
-    return true;
+    return (cred&&cred.rawId)?zgB64u(cred.rawId):'';
+  }catch(e){ return ''; }
+  finally{ try{ zgPickDone(); }catch(e){} }
+}
+async function zgPasskeyCheck(id){
+  zgFaceGuard();
+  try{
+    var a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:zgUnB64u(id)}],userVerification:'required',timeout:60000}});
+    if(!a||!a.response||!a.response.authenticatorData) return false;
+    if(zgB64u(a.rawId)!==id) return false;
+    var ad=new Uint8Array(a.response.authenticatorData);
+    return !!(ad.length>32&&(ad[32]&0x04));   /* 本人確認（UV）の印が立っていること */
   }catch(e){ return false; }
   finally{ try{ zgPickDone(); }catch(e){} }
+}
+/* ===== v584: Android はアプリの中のカメラで顔を見分ける（持ち主「Android も顔認証で大丈夫」。スマホの本人確認だと Xiaomi などは指紋になる）。
+   部品は face/（face-api.js・MIT。使う時だけ読み込む）。顔の特徴（128個の数）だけを localStorage zg_face1 に置き、写真は残さない。
+   写真や動画を見せて通る弱点は持ち主に説明済み。予備に指紋・画面ロックも登録できる（顔が通らない時に締め出されない） */
+function zgFaceCamMode(){ try{ return myOS()!=='iPhone'; }catch(e){ return true; } }
+var FaceCam={ready:null, st:null, el:null, stop:false,
+  load:function(){
+    if(this.ready) return this.ready;
+    this.ready=new Promise(function(res,rej){ if(window.faceapi) return res(); var sc=document.createElement('script'); sc.src='face/face-api.js'; sc.onload=function(){ res(); }; sc.onerror=function(){ rej(new Error('load')); }; document.head.appendChild(sc); })
+      .then(function(){ var n=faceapi.nets; return Promise.all([n.tinyFaceDetector.loadFromUri('face'),n.faceLandmark68TinyNet.loadFromUri('face'),n.faceRecognitionNet.loadFromUri('face')]); })
+      .catch(function(e){ FaceCam.ready=null; throw e; });
+    return this.ready;
+  },
+  ui:function(){
+    if(this.el) return this.el;
+    var d=document.createElement('div'); d.id='zg-facecam'; d.hidden=true;
+    d.innerHTML='<div class="fc-ring"><video playsinline muted autoplay></video></div><p class="fc-msg"></p><button type="button" class="fc-alt" hidden></button><button type="button" class="fc-x">やめる</button>';
+    document.body.appendChild(d); this.el=d;
+    var self=this; d.querySelector('.fc-x').addEventListener('click',function(){ self.stop=true; });
+    return d;
+  },
+  msg:function(t,cls){ var m=this.ui().querySelector('.fc-msg'); m.textContent=t; this.el.className=cls||''; },
+  open:async function(text){
+    var d=this.ui(); this.stop=false; d.hidden=false; d.className=''; this.msg(text||'準備しています…');
+    var b=d.querySelector('.fc-alt'); b.hidden=true; b.onclick=null;
+    zgFaceGuard(); var self=this; clearInterval(this.gt); this.gt=setInterval(function(){ zgFaceGuard(); },1000);
+    this.st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    var v=d.querySelector('video'); v.srcObject=this.st; try{ await v.play(); }catch(e){}
+    for(var i=0;i<40&&!(v.videoWidth>0);i++) await new Promise(function(r){ setTimeout(r,50); });
+    return v;
+  },
+  close:function(){ clearInterval(this.gt); try{ (this.st&&this.st.getTracks()||[]).forEach(function(t){ t.stop(); }); }catch(e){} this.st=null; if(this.el){ var v=this.el.querySelector('video'); try{ v.srcObject=null; }catch(e){} this.el.hidden=true; } try{ zgPickDone(); }catch(e){} },
+  one:async function(v){
+    var r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.5})).withFaceLandmarks(true).withFaceDescriptor();
+    if(!r||!r.detection||r.detection.score<0.6) return null;
+    if(r.detection.box.width<(v.videoWidth||320)*0.18) return null;   /* 顔が小さすぎる（遠い）時は使わない */
+    return Array.prototype.slice.call(r.descriptor);
+  },
+  alt:function(label,fn){ var b=this.ui().querySelector('.fc-alt'); b.textContent=label; b.hidden=false; b.onclick=fn; },
+  wait:function(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+};
+var FACE_TH=0.45;   /* 顔の特徴の離れ具合。小さいほど厳しい（ふつうの目安0.6より厳しめ） */
+function zgFaceDist(a,b){ var s=0; for(var i=0;i<128;i++){ var x=a[i]-b[i]; s+=x*x; } return Math.sqrt(s); }
+async function zgFaceCamRegister(){
+  var v; try{ v=await FaceCam.open('準備しています…'); await FaceCam.load(); }
+  catch(e){ FaceCam.close(); toast(e&&e.name==='NotAllowedError'?'カメラが許可されていないので、顔認証をオンにできません。':'顔認証の準備ができませんでした。電波のある所でもう一度長押ししてください。'); return false; }
+  FaceCam.msg('顔を丸の中に合わせてください');
+  var got=[], t0=Date.now();
+  while(!FaceCam.stop&&got.length<5&&Date.now()-t0<25000){ var d=null; try{ d=await FaceCam.one(v); }catch(e){} if(d){ got.push(d); FaceCam.msg('そのまま動かないでください（'+got.length+'/5）','fc-hit'); await FaceCam.wait(180); } else { if(got.length===0) FaceCam.msg('顔を丸の中に合わせてください'); await FaceCam.wait(120); } }
+  if(got.length<5){ FaceCam.close(); if(!FaceCam.stop) toast('顔が読み取れませんでした。明るい所でもう一度長押ししてください。'); return false; }
+  var avg=new Array(128).fill(0); got.forEach(function(g){ for(var i=0;i<128;i++) avg[i]+=g[i]/got.length; });
+  var o={on:1,mode:'cam',d:avg.map(function(x){ return Math.round(x*1e5)/1e5; }),at:Date.now()};
+  try{ localStorage.setItem(FACE_KEY,JSON.stringify(o)); }catch(e){ FaceCam.close(); toast('保存できませんでした。'); return false; }
+  /* 予備: 顔が通らない時のための指紋・画面ロック（押した時だけ。押さずに閉じてもよい） */
+  FaceCam.msg('顔を登録しました','fc-ok');
+  var canPk=await zgFaceAvail();
+  await new Promise(function(done){
+    var x=FaceCam.ui().querySelector('.fc-x'); x.textContent='完了'; FaceCam.stop=false;
+    if(canPk) FaceCam.alt('予備に指紋・画面ロックも登録する',async function(){ var id=await zgPasskeyCreate(); if(id){ o.id=id; try{ localStorage.setItem(FACE_KEY,JSON.stringify(o)); }catch(e){} FaceCam.msg('予備も登録しました','fc-ok'); FaceCam.ui().querySelector('.fc-alt').hidden=true; } });
+    var iv=setInterval(function(){ if(FaceCam.stop){ clearInterval(iv); done(); } },150);
+  });
+  FaceCam.ui().querySelector('.fc-x').textContent='やめる';
+  FaceCam.close();
+  return true;
+}
+async function zgFaceCamVerify(o){
+  var v; try{ v=await FaceCam.open('準備しています…'); await FaceCam.load(); }
+  catch(e){
+    FaceCam.close();
+    if(o.id){ toast('カメラが使えないので、指紋・画面ロックで確かめます。'); return await zgPasskeyCheck(o.id); }
+    toast(e&&e.name==='NotAllowedError'?'カメラが許可されていません。':'顔認証の準備ができませんでした。'); return false;
+  }
+  var pass=false, alt=false;
+  if(o.id) FaceCam.alt('指紋・画面ロックで入る',function(){ alt=true; FaceCam.stop=true; });
+  FaceCam.msg('顔を丸の中に合わせてください');
+  var hit=0, t0=Date.now();
+  while(!FaceCam.stop&&Date.now()-t0<15000){
+    var d=null; try{ d=await FaceCam.one(v); }catch(e){}
+    if(d){ var dist=zgFaceDist(d,o.d); if(dist<FACE_TH){ hit++; FaceCam.msg('確かめています…','fc-hit'); if(hit>=2){ pass=true; break; } } else { hit=0; FaceCam.msg('顔を丸の中に合わせてください'); } }
+    await FaceCam.wait(100);
+  }
+  if(pass){ FaceCam.msg('','fc-ok'); await FaceCam.wait(250); }
+  FaceCam.close();
+  if(!pass&&alt&&o.id) return await zgPasskeyCheck(o.id);
+  if(!pass&&!FaceCam.stop) toast('顔が確かめられませんでした。');
+  return pass;
 }
 var faceBusy=false;
 async function zgFaceVerify(){
   var o=zgFaceGet(); if(!o) return true;
   if(faceBusy) return false; faceBusy=true;
-  zgFaceGuard();
-  try{
-    var a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:zgUnB64u(o.id)}],userVerification:'required',timeout:60000}});
-    if(!a||!a.response||!a.response.authenticatorData) return false;
-    if(zgB64u(a.rawId)!==o.id) return false;
-    var ad=new Uint8Array(a.response.authenticatorData);
-    return !!(ad.length>32&&(ad[32]&0x04));   /* 本人確認（UV）の印が立っていること */
-  }catch(e){ return false; }
-  finally{ faceBusy=false; try{ zgPickDone(); }catch(e){} }
+  try{ return (o.mode==='cam')?await zgFaceCamVerify(o):await zgPasskeyCheck(o.id); }
+  finally{ faceBusy=false; }
 }
 async function zgFaceToggle(){
+  if(faceBusy) return;
   if(zgFaceGet()){
     /* オフにする時も本人確認（ほかの人が勝手に切れないように） */
     if(!(await zgFaceVerify())){ toast('顔認証が通らなかったので、そのままにしました。'); return; }
     try{ localStorage.removeItem(FACE_KEY); }catch(e){}
     toast('顔認証をオフにしました。'); return;
   }
-  if(!(await zgFaceAvail())){ toast('このスマホでは顔認証を使えません。'); return; }
-  if(await zgFaceRegister()) toast('顔認証をオンにしました。次から入る時に顔認証をします。');
-  else toast('顔認証をオンにできませんでした。もう一度長押ししてください。');
+  faceBusy=true;
+  try{
+    if(zgFaceCamMode()){
+      if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){ toast('このスマホでは顔認証を使えません。'); return; }
+      if(await zgFaceCamRegister()) toast('顔認証をオンにしました。次から入る時に顔認証をします。');
+      return;
+    }
+    if(!(await zgFaceAvail())){ toast('このスマホでは顔認証を使えません。'); return; }
+    var id=await zgPasskeyCreate();
+    if(id){ try{ localStorage.setItem(FACE_KEY,JSON.stringify({on:1,id:id,at:Date.now()})); }catch(e){} toast('顔認証をオンにしました。次から入る時に顔認証をします。'); }
+    else toast('顔認証をオンにできませんでした。もう一度長押ししてください。');
+  } finally { faceBusy=false; }
 }
 (function(){
   var v=document.querySelector('#s-lobby .verline'); if(!v) return;
@@ -14854,6 +14953,18 @@ html body #s-lobby ::selection{background:rgba(109,77,242,.25)}
 html body #s-lobby .hero h1{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}   /* v583: 速い連続タップを拡大に取られない */
 html body #s-lobby .verline{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:color .2s}
 html body #s-lobby .verline.zg-armed{color:#F4E6C4!important}
+</style>
+<style id="v584-facecam">
+/* v584: Android の顔認証（アプリの中のカメラ） */
+#zg-facecam{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0D1020;color:#F3EEFF;padding:24px 20px calc(24px + env(safe-area-inset-bottom))}
+#zg-facecam[hidden]{display:none!important}
+#zg-facecam .fc-ring{width:232px;height:232px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px rgba(244,230,196,.35),0 18px 50px rgba(0,0,0,.5);transition:box-shadow .25s;background:#000}
+#zg-facecam.fc-hit .fc-ring{box-shadow:0 0 0 4px #8FB4FF,0 18px 50px rgba(0,0,0,.5)}
+#zg-facecam.fc-ok .fc-ring{box-shadow:0 0 0 5px #4FD18B,0 18px 50px rgba(0,0,0,.5)}
+#zg-facecam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#zg-facecam .fc-msg{margin:0;min-height:1.5em;font-size:.95rem;font-weight:700;letter-spacing:.04em;text-align:center}
+#zg-facecam button{min-height:44px;padding:0 22px;border-radius:999px;font-size:.88rem;font-weight:800;border:1px solid rgba(244,230,196,.35);background:transparent;color:#F4E6C4}
+#zg-facecam button.fc-alt{background:#F4E6C4;color:#1E2233;border-color:#F4E6C4}
 </style>
 </body>
 </html>

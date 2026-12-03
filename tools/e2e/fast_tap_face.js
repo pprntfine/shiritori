@@ -3,7 +3,7 @@
 // 使い方: node tools/e2e/fast_tap_face.js /tmp/zgt（make_test.py で作ったフォルダ）
 const {chromium}=require('playwright');
 const DIR=process.argv[2]||'/tmp/claude-0/zgt';
-(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},hasTouch:false});
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},hasTouch:false,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'});   /* v584: iPhone はスマホの本人確認（Face ID）。Android はカメラ（face_cam.js） */
  await ctx.addInitScript(()=>{ const SK=btoa(String.fromCharCode(...new Uint8Array(32).fill(9))); if(!localStorage.getItem('mtp_id_v1')){ localStorage.setItem('mtp_id_v1','aaaaaaaa11'); localStorage.setItem('mtp_pair_v1',JSON.stringify({sid:'p',h:1,peer:'bbbbbbbb22',peerName:'あいて',topic:'gskr3s-'+'f'.repeat(24),rk:SK,sk:SK,at:Date.now(),exp:Date.now()+9e9})); } });
  await ctx.route('**/*',r=>{const u=r.request().url(); if(u.startsWith('https://zg.test/'))return r.fulfill({path:DIR+'/'+(u.split('/').pop().split('?')[0]||'index.html')}); return r.abort();});
  const pg=await ctx.newPage(); const errs=[]; pg.on('pageerror',e=>{ if(!/ServiceWorker/.test(String(e))) errs.push(String(e)); });
