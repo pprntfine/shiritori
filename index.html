@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v585</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v586</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v585</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v586</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -14965,6 +14965,16 @@ html body #s-lobby .verline.zg-armed{color:#F4E6C4!important}
 #zg-facecam .fc-msg{margin:0;min-height:1.5em;font-size:.95rem;font-weight:700;letter-spacing:.04em;text-align:center}
 #zg-facecam button{min-height:44px;padding:0 22px;border-radius:999px;font-size:.88rem;font-weight:800;border:1px solid rgba(244,230,196,.35);background:transparent;color:#F4E6C4}
 #zg-facecam button.fc-alt{background:#F4E6C4;color:#1E2233;border-color:#F4E6C4}
+</style>
+<style id="v586-white">
+/* v586: 持ち主「トップ画面の背景は白がいい」。ページの地を白に。上の見出し（とー君・題名・株価）は紺のカードのまま、ニュース欄は白の地に細い枠 */
+html body #s-lobby{background:#FFFFFF!important}
+html body:has(#s-lobby.on){background:#FFFFFF!important}
+html body:has(#s-lobby.on) .frame,html body:has(#s-lobby.on) .board{background:#FFFFFF!important}
+html body #s-lobby .hero{box-shadow:0 10px 28px rgba(20,24,50,.18)!important;border-color:rgba(20,24,50,.08)!important}
+html body #s-lobby #zg-news{background:#FFFFFF!important;border:1px solid #E7E8EF!important;box-shadow:0 4px 18px rgba(20,24,50,.06)!important}
+html body #s-lobby #zg-news .zn-tabs{background:#FFFFFF!important}
+html body #s-lobby .verline,html body #s-lobby .verline b{color:#9A9DAD!important}
 </style>
 </body>
 </html>
