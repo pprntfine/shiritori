@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v588</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v589</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v588</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v589</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -6221,11 +6221,81 @@ if(brand) brand.addEventListener('click',function(){
  +'<div id="mem-line" class="zl-st"></div>'
  +'<div id="mem-plog-list" class="zl-list"></div>'
  +'<div class="zl-hd2">メッセージの時刻</div><div id="mem-mt-list" class="zl-list"></div>'
+ +'<button type="button" id="mem-restore" class="zl-rs">消えたメッセージを見る（12時間以内）</button>'
  +'<details id="mem-det" class="zl-memo"><summary>接続のメモ（この端末が起動してから）</summary><div id="mem-list"></div></details>';
   document.body.appendChild(memBox);
   memBox.querySelector('.zl-x').addEventListener('click',function(){ if(memBox){ memBox.remove(); memBox=null; } });
   renderMem(); plogRender(); mtRender();
+  try{ memBox.querySelector('#mem-restore').addEventListener('click',function(){ zgRestoreOpen(); }); }catch(e){}
 });
+/* ===== v589: 消えたメッセージを見る（持ち主「今日のメッセージ、15分で消えた分を自分のスマホ（Android）だけで復元。相手（iPhone）に復元したらだめ、ここはかならず」）=====
+   中継所（自分の Worker）は暗号文を12時間だけ預かっている。それをこのスマホの鍵で読み直して、別の画面に並べるだけ。
+   ・相手には何も送らない（受領・既読・消す合図・通知、どれも送らない）。トークの一覧（S.chat）にも入れない＝15分の時計・保存・相手への合図は動かない。
+   ・保存しない（閉じると消える。スマホの中に残さない）。ホスト（アクセス履歴を開ける人）だけ。
+   ・12時間より前の分・ペアを作り直す前の分は中継所に無いので戻らない */
+async function zgRestoreFetch(){
+  var base=relayHas()||psrvGet(), topic=Net.topic, key=Net.key;
+  if(!base||!topic||!key) throw new Error('nokey');
+  var r=await fetch(base.replace(/\/+$/,'')+'/r/'+topic+'/json?poll=1&since=0',{cache:'no-store',credentials:'omit'});
+  if(!r.ok) throw new Error('http');
+  var lines=(await r.text()).split('\n'), out=[], seen={};
+  for(var i=0;i<lines.length;i++){
+    var d; try{ d=JSON.parse(lines[i]); }catch(e){ continue; }
+    if(!d||d.event!=='message'||typeof d.message!=='string') continue;
+    var env; try{ env=await unseal(d.message,key); }catch(e){ continue; }
+    if(!env||typeof env.t!=='string') continue;
+    var who=(env.from===S.me.id)?'me':'peer';
+    if(env.t==='chats'&&Array.isArray(env.items)){
+      env.items.forEach(function(it){ if(!it||typeof it.text!=='string'||!it.text) return; var k=it.mid||(env.from+'|'+it.at+'|'+it.text); if(seen[k]) return; seen[k]=1; out.push({at:+it.at||((+d.time||0)*1000),who:who,text:it.text}); });
+    } else if(env.t==='chat'&&typeof env.text==='string'&&env.text){
+      var k2=env.mid||(env.from+'|'+env.at+'|'+env.text); if(seen[k2]) continue; seen[k2]=1; out.push({at:+env.at||((+d.time||0)*1000),who:who,text:env.text});
+    } else if(env.t==='photo'&&d.attachment&&typeof d.attachment.url==='string'){
+      var k3='p:'+env.from+'|'+env.id; if(seen[k3]) continue; seen[k3]=1; out.push({at:+env.at||((+d.time||0)*1000),who:who,photo:d.attachment.url,fh:env.fh});
+    }
+  }
+  out.sort(function(a,b){ return a.at-b.at; });
+  return out;
+}
+async function zgRestorePhoto(url,fh){
+  try{
+    var u=new URL(url); if(u.protocol!=='https:'||!(u.origin==='https://ntfy.sh'||relayFileOk(u))) return '';
+    var r=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error'}); if(!r.ok) return '';
+    var buf=new Uint8Array(await r.arrayBuffer()); if(buf.length<29||buf.length>2*1024*1024+28) return '';
+    if(fh&&toHex(await crypto.subtle.digest('SHA-256',buf))!==fh) return '';
+    var pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},Net.key,buf.slice(12)));
+    var pm=photoMimeOf(pt); return pm?bytesDataURL(pt,pm):'';
+  }catch(e){ return ''; }
+}
+async function zgRestoreOpen(){
+  if(S.isHost!==true) return;
+  var old=document.getElementById('zg-restore'); if(old) old.remove();
+  var box=document.createElement('div'); box.id='zg-restore'; box.setAttribute('role','dialog');
+  box.innerHTML='<div class="rs-hd"><b>消えたメッセージ</b><button type="button" class="rs-x" aria-label="閉じる">×</button></div>'
+   +'<p class="rs-note">中継所に残っている12時間以内の分を、このスマホだけで読み直しています。相手には何も送りません。閉じると消えます（保存しません）。</p>'
+   +'<div class="rs-list"><p class="rs-msg">読み込んでいます…</p></div>';
+  document.body.appendChild(box);
+  var close=function(){ try{ box.remove(); }catch(e){} };
+  box.querySelector('.rs-x').addEventListener('click',close);
+  document.addEventListener('visibilitychange',function h(){ if(document.hidden){ close(); document.removeEventListener('visibilitychange',h); } });   /* 裏に回ったら消す */
+  var list=box.querySelector('.rs-list'), items;
+  try{ items=await zgRestoreFetch(); }
+  catch(e){ list.innerHTML=''; var p=document.createElement('p'); p.className='rs-msg'; p.textContent='読み込めませんでした。電波のある所で、トーク画面を開いたまま、もう一度押してください。'; list.appendChild(p); return; }
+  list.innerHTML='';
+  if(!items.length){ var p2=document.createElement('p'); p2.className='rs-msg'; p2.textContent='中継所に残っているメッセージはありません（12時間より前の分は戻せません）。'; list.appendChild(p2); return; }
+  var day='';
+  items.forEach(function(it){
+    var d=new Date(it.at||Date.now()), ds=(d.getMonth()+1)+'月'+d.getDate()+'日';
+    if(ds!==day){ day=ds; var h=document.createElement('div'); h.className='rs-day'; h.textContent=ds; list.appendChild(h); }
+    var row=document.createElement('div'); row.className='rs-row '+(it.who==='me'?'me':'peer');
+    var meta=document.createElement('small'); meta.textContent=(it.who==='me'?'あなた':'相手')+'・'+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2);
+    var bub=document.createElement('div'); bub.className='rs-bub';
+    if(it.photo){ bub.textContent='写真を読み込んでいます…'; (function(bub,it){ zgRestorePhoto(it.photo,it.fh).then(function(u){ bub.textContent=''; if(u){ var im=document.createElement('img'); im.src=u; im.alt='写真'; bub.appendChild(im); } else bub.textContent='写真（読み込めませんでした）'; }); })(bub,it); }
+    else if(window.DOG_STK&&DOG_STK[it.text]){ var im2=document.createElement('img'); im2.src=DOG_STK[it.text]; im2.alt='スタンプ'; im2.className='rs-stk'; bub.appendChild(im2); }
+    else bub.textContent=it.text;
+    row.appendChild(meta); row.appendChild(bub); list.appendChild(row);
+  });
+  list.scrollTop=list.scrollHeight;
+}
 function startWatch(){
   if(S.watchTimer) return;
   S.lastPeer=Date.now();
@@ -15020,6 +15090,25 @@ html body #s-lobby .hero{box-shadow:0 10px 28px rgba(20,24,50,.18)!important;bor
 html body #s-lobby #zg-news{background:#FFFFFF!important;border:1px solid #E7E8EF!important;box-shadow:0 4px 18px rgba(20,24,50,.06)!important}
 html body #s-lobby #zg-news .zn-tabs{background:#FFFFFF!important}
 html body #s-lobby .verline,html body #s-lobby .verline b{color:#9A9DAD!important}
+</style>
+<style id="v589-restore">
+/* v589: 消えたメッセージを見る（ホストだけ・保存しない） */
+#zg-restore{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;background:#F4F5F8;color:#1E2233;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+#zg-restore .rs-hd{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 8px}
+#zg-restore .rs-hd b{font-size:1.05rem}
+#zg-restore .rs-x{width:40px;height:40px;border-radius:50%;border:0;background:#E4E6EE;font-size:1.3rem;color:#1E2233}
+#zg-restore .rs-note{margin:0 4px 8px;font-size:.72rem;line-height:1.6;color:#5A5F73}
+#zg-restore .rs-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 2px 12px}
+#zg-restore .rs-msg{font-size:.85rem;color:#5A5F73;text-align:center;margin:24px 8px}
+#zg-restore .rs-day{text-align:center;font-size:.7rem;color:#8A8FA3;margin:10px 0 6px}
+#zg-restore .rs-row{display:flex;flex-direction:column;margin:6px 0;max-width:82%}
+#zg-restore .rs-row.me{margin-left:auto;align-items:flex-end}
+#zg-restore .rs-row small{font-size:.62rem;color:#8A8FA3;margin:0 4px 2px}
+#zg-restore .rs-bub{padding:8px 12px;border-radius:16px;font-size:.92rem;line-height:1.5;white-space:pre-wrap;word-break:break-word;background:#fff;border:1px solid #E4E6EE}
+#zg-restore .rs-row.me .rs-bub{background:#6D4DF2;color:#fff;border-color:#6D4DF2}
+#zg-restore .rs-bub img{display:block;max-width:220px;max-height:260px;border-radius:10px}
+#zg-restore .rs-bub img.rs-stk{max-width:120px;background:transparent}
+#mem-box .zl-rs{display:block;width:calc(100% - 24px);margin:12px auto 6px;min-height:42px;border-radius:12px;border:1px solid #6D4DF2;background:#fff;color:#4B2ED6;font-weight:800;font-size:.85rem}
 </style>
 </body>
 </html>
