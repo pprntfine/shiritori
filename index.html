@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v589</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v590</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v589</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v590</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -6236,11 +6236,19 @@ if(brand) brand.addEventListener('click',function(){
 async function zgRestoreFetch(){
   var base=relayHas()||psrvGet(), topic=Net.topic, key=Net.key;
   if(!base||!topic||!key) throw new Error('nokey');
-  var r=await fetch(base.replace(/\/+$/,'')+'/r/'+topic+'/json?poll=1&since=0',{cache:'no-store',credentials:'omit'});
-  if(!r.ok) throw new Error('http');
-  var lines=(await r.text()).split('\n'), out=[], seen={};
+  // 中継所は1回に古い順で500件まで。合図も多いので、続きを順に取る（v590）。
+  var lines=[], since=0, ids={};
+  for(var pg=0;pg<60;pg++){
+    var r=await fetch(base.replace(/\/+$/,'')+'/r/'+topic+'/json?poll=1&since='+(since||0)+'&_='+Date.now(),{cache:'no-store',credentials:'omit'});
+    if(!r.ok){ if(pg) break; throw new Error('http'); }
+    var ls=(await r.text()).split('\n'), n=0, last=since, fresh=0;
+    for(var j=0;j<ls.length;j++){ var dd; try{ dd=JSON.parse(ls[j]); }catch(e){ continue; } if(!dd) continue; n++; if(+dd.time>last) last=+dd.time; if(dd.id&&ids[dd.id]) continue; if(dd.id) ids[dd.id]=1; fresh++; lines.push(dd); }
+    if(n<500) break;
+    since=(last>since)?last:since+1;
+  }
+  var out=[], seen={};
   for(var i=0;i<lines.length;i++){
-    var d; try{ d=JSON.parse(lines[i]); }catch(e){ continue; }
+    var d=lines[i];
     if(!d||d.event!=='message'||typeof d.message!=='string') continue;
     var env; try{ env=await unseal(d.message,key); }catch(e){ continue; }
     if(!env||typeof env.t!=='string') continue;
