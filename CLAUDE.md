@@ -48,6 +48,7 @@
 3. 1分ごとの Cron は **2026-11-18 に持ち主が削除した（今は無し）**。ニュースの先取りだけの用途で、無くても `/news` は呼ばれた時に取る。戻す時だけ `PUT /accounts/{id}/workers/scripts/zatsugaku-push/schedules`（`[{"cron":"* * * * *"}]`）。
 4. 状況の確認は GraphQL（`workersInvocationsAdaptive`、`durableObjectsInvocationsAdaptiveGroups`）で、エラー数・呼び出し数が見られる。この環境から workers.dev へは届かない。
 5. 終わったら**持ち主にトークの削除をお願いする**。
+6. `metadata` の見本だった `/tmp/claude-0/meta2.json` は前のチャットの作業環境にだけあった（リポジトリには無い）。作り直す時は: `{"main_module":"zatsugaku-push.js","compatibility_date":（今の本番の値。`GET /accounts/{id}/workers/scripts/zatsugaku-push/settings` で確かめる）,"bindings":[RELAY と SUBS],"observability":{"enabled":true,"head_sampling_rate":1}}`。observability を付け忘れると Workers Logs が止まる。
 
 ## 前のチャットからの引き継ぎ（2026-12-04 夜。新しいチャットはここから）
 - 前のチャットは長くなったため、持ち主の依頼で新しいチャットに移った。**持ち主は何もしていない**（引き継ぎの作業は不要）。最新は **v590**（main と作業ブランチ `claude/claude-md-continuation-ptxzv8` に push 済み）。
