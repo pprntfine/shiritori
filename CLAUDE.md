@@ -1,4 +1,4 @@
-# とー君ニュース（旧 雑学王 / zatsugakuou）引き継ぎメモ  ― 現在 v592
+# とー君ニュース（旧 雑学王 / zatsugakuou）引き継ぎメモ  ― 現在 v593
 
 ## これは何か
 見た目は「とー君ニュース」（ニュースアプリ。v460 までは「雑学クイズ」アプリ）。中身は **2人専用の暗号化チャット**（メッセージ・写真・ライブ映像・電話）。
@@ -51,7 +51,7 @@
 6. `metadata` の見本だった `/tmp/claude-0/meta2.json` は前のチャットの作業環境にだけあった（リポジトリには無い）。作り直す時は: `{"main_module":"zatsugaku-push.js","compatibility_date":（今の本番の値。`GET /accounts/{id}/workers/scripts/zatsugaku-push/settings` で確かめる）,"bindings":[RELAY と SUBS],"observability":{"enabled":true,"head_sampling_rate":1}}`。observability を付け忘れると Workers Logs が止まる。
 
 ## 前のチャットからの引き継ぎ（2026-12-04 夜。新しいチャットはここから）
-- 前のチャットは長くなったため、持ち主の依頼で新しいチャットに移った。**持ち主は何もしていない**（引き継ぎの作業は不要）。最新は **v592**（2026-12-05、このチャットの作業ブランチ `ccr-12c4bbff-qfbh9b` と main に push 済み）。
+- 前のチャットは長くなったため、持ち主の依頼で新しいチャットに移った。**持ち主は何もしていない**（引き継ぎの作業は不要）。最新は **v593**（2026-12-05、このチャットの作業ブランチ `ccr-12c4bbff-qfbh9b` と main に push 済み）。
 - 新しいチャットでも、そのチャットで指定された作業ブランチと main の両方へ push する（指定が無ければ今までどおり上の2つ）。
 - 持ち主のスマホで確かめてもらっている途中のこと（返事が来たら対応する）:
   - v589/v590「消えたメッセージを見る（12時間以内）」: ホストだけ・見るだけ・相手（iPhone）には絶対に何も送らない／戻さない（持ち主の強い約束）。v590 で500件を超えた新しい分も出るように直した。最近の分まで出るか聞く。
@@ -332,7 +332,7 @@
   再現 `tools/e2e/delchat_comeback.js`: ①送信待ち（まだ届いていない自分のメッセージ）は `S.outbox` に残り、開き直すと部屋の復元が画面へ戻していた ②写真は同じ物がもう一度届くと（中継所に12時間残る・開き直し後）戻ってきた（文字は番号で弾かれるので戻らない）。v571 は両方戻る → v572 は戻らない。
   直し: `delChatAll` で消すメッセージの id（mid・写真/ファイルは `p:`pid も）を持ち主ごとに `deletionRemember`、送信待ち（`S.outbox`・`S.inflight`）も空にする。`deletionRemember` は上限4096を超えたら止まらず古い印から捨てる（以前は止まってそれ以降の削除が記録されなかった）。
   delchat_redeliver（新規、MODE=peer/own/inbox）・delchat_calllog・relay_basic・send_status・purge_loop・orphan_resend・vanish_unseen・no_leftover・big_video 通過。**消した人のスマホで効く（上げた人だけ）**。
-- v573 「背景変更したい」「シンプル」→見本4つ（tools/bg_choices.png）から「水色」（持ち主）。トーク画面の背景を絵（`BG_ONE`、2人の絵）から水色 `#B9CDE5` に。`applyBg` の `v` を水色のグラデーションにしただけ（`BG_ONE` は残置、戻す時はその1行を消す）。画面で確認（tools/bg_now.png）。relay_basic 通過。**上げた人の画面だけ変わる**。
+- v573 「背景変更したい」「シンプル」→見本4つ（tools/bg_choices.png）から「水色」（持ち主）。トーク画面の背景を絵（`BG_ONE`、2人の絵）から水色 `#B9CDE5` に。`applyBg` の `v` を水色のグラデーションにしただけ（`BG_ONE` は v593 で削除）。画面で確認（tools/bg_now.png）。relay_basic 通過。**上げた人の画面だけ変わる**。
 - v574 「何枚か選択できるようにして。イラスト付きはいらない。シンプルカラーを数枚」（持ち主）。設定の「トーク」に「トークの背景」（`#pf-bg-pick`、丸い色見本8つ: 水色・白・グレー・クリーム・レモン・ピンク・ミント・ラベンダー）。押すとすぐ変わる（保存ボタン不要）。
   端末ごと（localStorage `zg_bg_color`、既定は水色）。背景のスクリプト（`BG_COLORS`・`bgColorGet`・`bgPickPaint`・`applyBg`）。画面で確認（tools/bg_pick.png）。relay_basic 通過。**上げた人の画面だけ変わる**。
 - v575 「どちらかが色を変えたら相手も変えて」（持ち主）。背景の色を選ぶと新しい合図 `bg`（`{c:色,at:時刻}`、PRIV・`ntfyKeep` に追加＝中継所に残る）を相手へ。相手は自分の変更（localStorage `zg_bg_at`）より新しければ同じ色にして `bg-ack`。
@@ -399,6 +399,9 @@
 - v592 「文字のサイズも相手と同じにして」（持ち主）。文字の大きさも背景（v575）と同じ形で2人でそろえる: 新しい合図 `fsz`（`{f,at}`、PRIV・`ntfyKeep` に追加＝中継所に残る）・`fsz-ack`。
   選ぶと localStorage `zg_font_at` に時刻、`fszShare` → 受け取るまで10分ごと（開いている間・最大3日、`zg_fsz_out`）。受け取った側は自分の変更より新しければ `zg_font_sz` を変えて `window.__zgApplyDisp`。吹き出しの色は今までどおりこの端末だけ。
   試験 `tools/e2e/fsz_sync.js`（A→B・B→A・閉じている間の変更・吹き出しの色は伝わらない）。bg_sync・display_settings・relay_basic・cols_sync・privacy_shield 通過。**2人とも v592 でないとそろわない**。
+- v593 「背景が前の人のイラストに戻ってない？（相手）」→ 今の版にイラストを出す道は無い（v573 から色だけ）。相手が v572 以前のままの可能性が高いので、アクセス履歴の「相手の版」を見てもらうよう伝えた（返事待ち）。
+  「あのイラストはまだ残ってるの？」「消してくれ」（持ち主・強い希望）→ index.html に使わずに残していた2人のイラスト `BG_ONE`（約160KB）を削除。**このイラストは二度と戻さない・使わない**。git の過去の記録には残る（消すには履歴の書き換えが要る。持ち主に相談中）。
+  display_settings・bg_sync・relay_basic・privacy_shield 通過。
 - 2026-11-29 持ち主の了承で、公開フォルダに残っていた古い版のコピーを削除（`index (2)〜(7).html`・`index-10.html`・`index-v172.html`・`index-v321.html`・`download`＝古い版の HTML・`diff-v20x.txt`・使っていない画像 `plog.png`）。
   同じアドレスで開かれると、同じ保存場所を古い作りで書き換えるおそれがあった。git の履歴には残る。アプリの版は変えていない（更新は不要）。
 - Worker に「1日に保存する数のブレーキ」`SOFT_STORE`（既定8000件/日、`env.SOFT_STORE` で変えられる）を作成済み・**未公開。2026-11-19 持ち主「いったんはブレーキはいらない」→ 既定は `SOFT_STORE = 0`（無効）にした**。使う時は 8000 などにして Worker を書き込む（説明済みのデメリット: かかった日は、相手が閉じている間のメッセージが通知か2人同時に開いた時の送り直し〈最大約10分〉で届く。送った側には送信済みと出る）。超えた分は保存せず流すだけ（中継所ごと止まるより良い）。数は kv `cnt:日付` に「総数|保存数」。手元の wrangler で上限3 → 6通中3通だけ保存を確認。
@@ -410,7 +413,7 @@
 - 写真: `sendPhoto`, `photoQueueTick`, `photoStuckSweep`, `photoAutoRetry`。かけら(約1200字)に分けて送る。受信側は pid で重複を除く。
 - 入室: `startAnnounce`(ゲスト) / `approveJoin`(ホスト)。3人目は `thirdPartyAlert`。
 - スタンプ: `STICKER_CATEGORIES`（絵文字）＋ `DOG_STK`（とー君の画像WebP）。タブの動きは名前で割り当て。
-- 背景: ファイル末尾の `<style id="bg40-css">` と `<script>`（`BG_ONE`）。
+- 背景: ファイル末尾の `<style id="bg40-css">` と `<script>`（`BG_COLORS`・`applyBg`）。前のイラスト `BG_ONE` は v593 で削除。
 - トーク画面の上（v512）: `header.bar` の `.brand .zb-peer`（相手の名前・合図）と `#zg-hd-tools`。旧2段目 `.lhead` は隠しているだけ（`#btn-sel`・`#lh-av` などは中に残る）。覆い `#zg-shield`、音声入力は main の閉じ込みの最後の v512 のかたまり。
 
 ## 確認のしかた
