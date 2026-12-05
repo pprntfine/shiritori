@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v590</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v591</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v590</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v591</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -1595,6 +1595,7 @@ body .bar::after{
           <button id="btn-live" type="button" class="chat-tools-toggle" title="ライブえいぞう">ライブ</button>
           <button id="btn-call" type="button" class="chat-tools-toggle" title="声で話す（電話）">電話</button>
           <button id="btn-stickers" type="button" class="chat-tools-toggle" aria-expanded="false" aria-controls="sticker-picker" aria-haspopup="dialog">スタンプ</button>
+          <button id="btn-disp" type="button" class="chat-tools-toggle" aria-haspopup="dialog" title="文字の大きさ・吹き出しの色・背景">表示</button>
           <button id="btn-delchat" type="button" class="chat-tools-toggle" title="このスマホのトークを全部消す">削除</button>
           <a id="btn-tiktok" class="chat-tools-toggle" href="https://www.tiktok.com/" target="_blank" rel="noopener noreferrer" title="TikTokを開く" style="display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box">TikTok</a>
         </div>
@@ -1741,7 +1742,7 @@ body .bar::after{
       <p class="zs-desc">入力欄の左のマイクで話すと、言葉に合う絵文字（おはよう→☀️、ありがとう→🙏 など）を文の終わりに付けます。送る前に消すこともできます。</p>
         <div class="zs-row zs-bgrow"><span class="zs-lab">トークの背景</span></div>
       <div id="pf-bg-pick" class="zg-bgpick"></div>
-      <p class="zs-desc">トーク画面の背景の色を選べます。選んだ色は相手の画面にも同じように変わります。</p>
+      <p class="zs-desc">トーク画面の背景を選べます。選んだ背景は相手の画面にも同じように変わります。トーク画面の下の「表示」からも選べます。</p>
         <div class="zs-row"><span class="zs-lab">リンクを開くブラウザ</span><button type="button" class="ph zs-tg zs-br" id="pf-link-br">標準</button></div>
       <p class="zs-desc">メッセージの中のアドレス（https://…）を押すと、ここで選んだブラウザで開きます。開いたページは、そのブラウザの履歴に残ります。アプリに戻ると、いつもどおりトップ画面になります。</p>
   </section>
@@ -14322,13 +14323,24 @@ html.bg40 #pane-chat::before,html.bg40 body::before{content:none!important}
     }catch(e){ return 0; }
   }
   /* v574: 背景の色（シンプルな単色だけ。持ち主「イラスト付きはいらない」） */
-  var BG_COLORS=[['sky','水色','#B9CDE5'],['white','白','#FFFFFF'],['gray','グレー','#E3E6EB'],['cream','クリーム','#F3EEE3'],['yellow','レモン','#F8F0C6'],['pink','ピンク','#F6DCE3'],['mint','ミント','#D6ECDD'],['lav','ラベンダー','#E2DCF5']];
+  /* v591: 色を増やし、グラデーションと縦のストライプも（持ち主）。[id,名前,地の色,背景の CSS（無ければ単色）]。id は英小文字だけ（相手へ送る合図 bg の決まり） */
+  function SP(a,b){ return 'repeating-linear-gradient(90deg,'+a+' 0 16px,'+b+' 16px 32px)'; }
+  function GR(a,b){ return 'linear-gradient(180deg,'+a+','+b+')'; }
+  var BG_COLORS=[['sky','水色','#B9CDE5'],['white','白','#FFFFFF'],['gray','グレー','#E3E6EB'],['cream','クリーム','#F3EEE3'],['yellow','レモン','#F8F0C6'],['pink','ピンク','#F6DCE3'],['mint','ミント','#D6ECDD'],['lav','ラベンダー','#E2DCF5'],
+    ['peach','ピーチ','#FADCCB'],['aqua','アクア','#CDEEF0'],['beige','ベージュ','#EADFCF'],['blue','ブルー','#A9C4EA'],
+    ['gsky','青空','#C9DFF6',GR('#A8CBF1','#EAF3FC')],['gsunset','夕焼け','#F7D6C8',GR('#F7C3A3','#F4DDEE')],['gsakura','桜','#F9E1E9',GR('#F7CDDC','#FFF4F7')],['gsea','海','#C6E6EE',GR('#E0F5F6','#A6D0E6')],
+    ['gleaf','若葉','#DCEFD8',GR('#EEF8E4','#C3E4CF')],['gdawn','夜明け','#E3DDF4',GR('#D3CCF3','#F7E5EE')],['gcream','ミルク','#F5EEE2',GR('#FFFDF8','#EADFCB')],['glemon','ひだまり','#FBF2D2',GR('#FFF8DE','#F6DDB8')],
+    ['sblue','青ストライプ','#DDE9F7',SP('#D0E2F6','#EBF3FC')],['spink','桃ストライプ','#F8E2E9',SP('#F5D3DF','#FCEEF2')],['smint','緑ストライプ','#DFF0E4',SP('#CFE9D8','#EBF6EE')],['sgray','灰ストライプ','#E7E9EE',SP('#DCDFE6','#F1F2F5')],
+    ['syellow','黄ストライプ','#F9F1D6',SP('#F5E8BE','#FCF7E6')],['slav','紫ストライプ','#E6E0F6',SP('#DCD3F4','#F1EDFB')]];
+  function bgRow(){ var id=bgColorId(); for(var i=0;i<BG_COLORS.length;i++) if(BG_COLORS[i][0]===id) return BG_COLORS[i]; return BG_COLORS[0]; }
+  function bgCss(c){ return c[3]||('linear-gradient('+c[2]+','+c[2]+')'); }
   function bgColorId(){ var id=''; try{ id=localStorage.getItem('zg_bg_color')||''; }catch(e){} for(var i=0;i<BG_COLORS.length;i++) if(BG_COLORS[i][0]===id) return id; return 'sky'; }
-  function bgColorGet(){ var id=bgColorId(); for(var i=0;i<BG_COLORS.length;i++) if(BG_COLORS[i][0]===id) return BG_COLORS[i][2]; return '#B9CDE5'; }
-  function bgPickPaint(){ var box=document.getElementById('pf-bg-pick'); if(!box) return; var id=bgColorId();
-    if(!box.firstChild){ var h=''; for(var i=0;i<BG_COLORS.length;i++){ var c=BG_COLORS[i]; h+='<button type="button" class="zg-bgsw" data-bg="'+c[0]+'" aria-label="'+c[1]+'"><i style="background:'+c[2]+'"></i><span>'+c[1]+'</span></button>'; } box.innerHTML=h;
+  function bgColorGet(){ return bgRow()[2]; }
+  function bgPickPaint(){ var boxes=document.querySelectorAll('.zg-bgpick'); var id=bgColorId();   /* v591: 設定と「表示」の画面の両方に描く */
+    for(var k=0;k<boxes.length;k++){ var box=boxes[k];
+    if(!box.firstChild){ var h=''; for(var i=0;i<BG_COLORS.length;i++){ var c=BG_COLORS[i]; h+='<button type="button" class="zg-bgsw" data-bg="'+c[0]+'" aria-label="'+c[1]+'"><i style="background:'+bgCss(c)+'"></i><span>'+c[1]+'</span></button>'; } box.innerHTML=h;
       box.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('.zg-bgsw'); if(!b) return; var c=b.getAttribute('data-bg'), at=Date.now(); try{ localStorage.setItem('zg_bg_color',c); localStorage.setItem('zg_bg_at',String(at)); }catch(er){} bgPickPaint(); applyBg(); try{ window.__zgBgShare&&window.__zgBgShare(c,at); }catch(er){} }); }
-    var bs=box.querySelectorAll('.zg-bgsw'); for(var j=0;j<bs.length;j++) bs[j].classList.toggle('on',bs[j].getAttribute('data-bg')===id); }
+    var bs=box.querySelectorAll('.zg-bgsw'); for(var j=0;j<bs.length;j++) bs[j].classList.toggle('on',bs[j].getAttribute('data-bg')===id); } }
   window.__zgApplyBg=function(){ applyBg(); bgPickPaint(); };
   function applyBg(){
     try{
@@ -14338,7 +14350,7 @@ html.bg40 #pane-chat::before,html.bg40 body::before{content:none!important}
       var root=document.documentElement;
       var v='linear-gradient(rgba(255,255,255,.10),rgba(255,255,255,.10)),url("'+u+'")';
       var bc=bgColorGet();   /* v574: 設定「トークの背景」で選んだ色（端末ごと。既定は v573 の水色）。絵（BG_ONE）は使わない */
-      v='linear-gradient('+bc+','+bc+'),linear-gradient('+bc+','+bc+')';
+      var bcs=bgCss(bgRow()); v=bcs+','+bcs;   /* v591: グラデーション・ストライプも */
       if(root.getAttribute('data-bg40')===v) return;
       root.setAttribute('data-bg40',v);
       root.style.setProperty('--bg40-img',v);
@@ -14348,9 +14360,62 @@ html.bg40 #pane-chat::before,html.bg40 body::before{content:none!important}
       st.textContent='html.bg40 body,html.bg40 #pane-chat,html.bg40 #chat,html.bg40 #chat-log,html.bg40 .line-chat{background-image:'+v+'!important;background-size:100% 100%,cover!important;background-position:0 0,center calc(100% + 14vh)!important;background-repeat:no-repeat!important;background-color:'+bc+'!important}';
     }catch(e){}
   }
+  /* v591: トーク画面の下の段の「表示」— 文字の大きさ・吹き出しの色（この端末だけ）・トークの背景（2人でそろう） */
+  var FS=[['s','小',14],['m','標準',16],['l','大',19],['xl','特大',22]];
+  var BUB=[['violet','紫','#7C5CFF','#5B3DF0'],['blue','青','#4F9BFF','#2468DE'],['green','緑','#2FC66A','#13A04D'],['pink','ピンク','#F77FB0','#E0508E'],
+    ['orange','オレンジ','#FFA24A','#F07818'],['teal','青緑','#2EBFC0','#14979B'],['brown','茶','#B58A68','#8C6244'],['black','黒','#4A4E5A','#262932']];
+  function lsGet(k,d){ try{ return localStorage.getItem(k)||d; }catch(e){ return d; } }
+  function fsId(){ var v=lsGet('zg_font_sz','m'); for(var i=0;i<FS.length;i++) if(FS[i][0]===v) return v; return 'm'; }
+  function bubId(){ var v=lsGet('zg_bub_col','violet'); for(var i=0;i<BUB.length;i++) if(BUB[i][0]===v) return v; return 'violet'; }
+  function applyDisp(){
+    try{
+      var root=document.documentElement, f=fsId(), b=bubId(), i;
+      for(i=0;i<FS.length;i++) root.classList.toggle('zgfs-'+FS[i][0],FS[i][0]===f&&f!=='m');
+      for(i=0;i<BUB.length;i++) root.classList.toggle('zgb-'+BUB[i][0],BUB[i][0]===b&&b!=='violet');
+      /* 入力欄の文字の大きさから吹き出しの幅（2台でそろえる列数）を測り直す */
+      setTimeout(function(){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} },30);
+    }catch(e){}
+  }
+  function dispPaint(){
+    var sh=document.getElementById('zg-disp'); if(!sh) return; var f=fsId(), b=bubId(), i, el;
+    el=sh.querySelectorAll('.zd-fs button'); for(i=0;i<el.length;i++) el[i].classList.toggle('on',el[i].getAttribute('data-fs')===f);
+    el=sh.querySelectorAll('.zd-bub button'); for(i=0;i<el.length;i++) el[i].classList.toggle('on',el[i].getAttribute('data-bub')===b);
+    bgPickPaint();
+  }
+  function dispBuild(){
+    var sh=document.getElementById('zg-disp'); if(sh) return sh;
+    sh=document.createElement('div'); sh.id='zg-disp'; sh.hidden=true; sh.setAttribute('role','dialog'); sh.setAttribute('aria-label','表示設定');
+    var h='<div class="zd-back"></div><div class="zd-card"><div class="zd-head"><b>表示設定</b><button type="button" class="zd-x" aria-label="閉じる">✕</button></div><div class="zd-body">';
+    h+='<p class="zd-h">文字の大きさ</p><div class="zd-fs">';
+    for(var i=0;i<FS.length;i++) h+='<button type="button" data-fs="'+FS[i][0]+'"><i style="font-size:'+FS[i][2]+'px">あ</i><span>'+FS[i][1]+'</span></button>';
+    h+='</div><p class="zd-note">このスマホの画面だけ変わります。</p><p class="zd-h">自分の吹き出しの色</p><div class="zd-bub">';
+    for(i=0;i<BUB.length;i++) h+='<button type="button" data-bub="'+BUB[i][0]+'" aria-label="'+BUB[i][1]+'"><i style="background:linear-gradient(145deg,'+BUB[i][2]+','+BUB[i][3]+')"></i><span>'+BUB[i][1]+'</span></button>';
+    h+='</div><p class="zd-note">このスマホの画面だけ変わります。</p><p class="zd-h">トークの背景</p><div class="zg-bgpick zd-bg"></div><p class="zd-note">選んだ背景は、相手の画面にも同じように変わります。</p></div></div>';
+    sh.innerHTML=h; document.body.appendChild(sh);
+    sh.addEventListener('click',function(e){
+      var t=e.target; if(!t||!t.closest) return;
+      if(t.closest('.zd-x')||t.classList.contains('zd-back')){ dispClose(); return; }
+      var a=t.closest('.zd-fs button'); if(a){ try{ localStorage.setItem('zg_font_sz',a.getAttribute('data-fs')); }catch(er){} applyDisp(); dispPaint(); return; }
+      var c=t.closest('.zd-bub button'); if(c){ try{ localStorage.setItem('zg_bub_col',c.getAttribute('data-bub')); }catch(er){} applyDisp(); dispPaint(); return; }
+    });
+    return sh;
+  }
+  function dispOpen(){
+    var sh=dispBuild(); try{ var st=document.getElementById('btn-stickers'); if(st&&st.getAttribute('aria-expanded')==='true') st.click(); }catch(e){}
+    try{ var ta=document.getElementById('in-chat'); if(ta) ta.blur(); }catch(e){}
+    dispPaint(); sh.hidden=false; document.documentElement.classList.add('zgd-open');
+  }
+  function dispClose(){ var sh=document.getElementById('zg-disp'); if(sh) sh.hidden=true; document.documentElement.classList.remove('zgd-open'); }
+  window.__zgDispOpen=dispOpen; window.__zgDispClose=dispClose;
+  function dispBoot(){
+    applyDisp();
+    var b=document.getElementById('btn-disp'); if(b&&!b.__zgd){ b.__zgd=1; b.addEventListener('click',function(e){ e.preventDefault(); var sh=document.getElementById('zg-disp'); if(sh&&!sh.hidden) dispClose(); else dispOpen(); }); }
+  }
+  document.addEventListener('visibilitychange',function(){ if(document.hidden) dispClose(); });
+  window.addEventListener('pagehide',dispClose);
   function boot(){
     if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',boot); return; }
-    applyBg(); bgPickPaint();
+    applyBg(); bgPickPaint(); dispBoot();
   }
   boot();
   document.addEventListener('visibilitychange',function(){ if(!document.hidden) applyBg(); });
@@ -15117,6 +15182,43 @@ html body #s-lobby .verline,html body #s-lobby .verline b{color:#9A9DAD!importan
 #zg-restore .rs-bub img{display:block;max-width:220px;max-height:260px;border-radius:10px}
 #zg-restore .rs-bub img.rs-stk{max-width:120px;background:transparent}
 #mem-box .zl-rs{display:block;width:calc(100% - 24px);margin:12px auto 6px;min-height:42px;border-radius:12px;border:1px solid #6D4DF2;background:#fff;color:#4B2ED6;font-weight:800;font-size:.85rem}
+</style>
+<style id="v591-disp">
+/* v591: 表示設定（文字の大きさ・吹き出しの色・背景） */
+html.zgfs-s body #pane-chat #in-chat{font-size:14px!important}
+html.zgfs-s body #pane-chat #chat-log .msg .bubble:not(.sticker-b):not(.dog-b):not(.photo-b){font-size:14px!important}
+html.zgfs-l body #pane-chat #in-chat{font-size:19px!important}
+html.zgfs-l body #pane-chat #chat-log .msg .bubble:not(.sticker-b):not(.dog-b):not(.photo-b){font-size:19px!important}
+html.zgfs-xl body #pane-chat #in-chat{font-size:22px!important}
+html.zgfs-xl body #pane-chat #chat-log .msg .bubble:not(.sticker-b):not(.dog-b):not(.photo-b){font-size:22px!important}
+html.zgb-blue body #pane-chat #chat-log .msg.out .bubble:not(.sticker-b):not(.dog-b):not(.photo-b){background:linear-gradient(145deg,#4F9BFF,#2468DE)!important;box-shadow:0 3px 10px rgba(36,104,222,.30)!important}
+html.zgb-green body #pane-chat #chat-log .msg.out .bubble:not(.sticker-b):not(.dog-b):not(.photo-b){background:linear-gradient(145deg,#2FC66A,#13A04D)!important;box-shadow:0 3px 10px rgba(19,160,77,.30)!important}
+html.zgb-pink body #pane-chat #chat-log .msg.out .bubble:not(.sticker-b):not(.dog-b):not(.photo-b){background:linear-gradient(145deg,#F77FB0,#E0508E)!important;box-shadow:0 3px 10px rgba(224,80,142,.30)!important}
+html.zgb-orange body #pane-chat #chat-log .msg.out .bubble:not(.sticker-b):not(.dog-b):not(.photo-b){background:linear-gradient(145deg,#FFA24A,#F07818)!important;box-shadow:0 3px 10px rgba(240,120,24,.30)!important}
+html.zgb-teal body #pane-chat #chat-log .msg.out .bubble:not(.sticker-b):not(.dog-b):not(.photo-b){background:linear-gradient(145deg,#2EBFC0,#14979B)!important;box-shadow:0 3px 10px rgba(20,151,155,.30)!important}
+html.zgb-brown body #pane-chat #chat-log .msg.out .bubble:not(.sticker-b):not(.dog-b):not(.photo-b){background:linear-gradient(145deg,#B58A68,#8C6244)!important;box-shadow:0 3px 10px rgba(140,98,68,.30)!important}
+html.zgb-black body #pane-chat #chat-log .msg.out .bubble:not(.sticker-b):not(.dog-b):not(.photo-b){background:linear-gradient(145deg,#4A4E5A,#262932)!important;box-shadow:0 3px 10px rgba(38,41,50,.30)!important}
+#zg-disp[hidden]{display:none!important}
+#zg-disp{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;justify-content:flex-end}
+#zg-disp .zd-back{position:absolute;inset:0;background:rgba(20,16,40,.38)}
+#zg-disp .zd-card{position:relative;background:#fff;border-radius:18px 18px 0 0;max-height:78vh;display:flex;flex-direction:column;box-shadow:0 -8px 24px rgba(30,20,80,.18);padding-bottom:env(safe-area-inset-bottom)}
+#zg-disp .zd-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px 18px;border-bottom:1px solid #EEEAF8}
+#zg-disp .zd-head b{font-size:1rem;color:#2A2350;letter-spacing:.02em}
+#zg-disp .zd-x{width:36px;height:36px;min-height:0;border-radius:50%;border:0;background:#F2EFFC;color:#4A3C9A;font-size:1rem;padding:0;box-shadow:none}
+#zg-disp .zd-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 16px 16px}
+#zg-disp .zd-h{margin:14px 0 8px;font-size:.82rem;font-weight:800;color:#3A3260}
+#zg-disp .zd-note{margin:6px 0 0;font-size:.7rem;color:#7A7690}
+#zg-disp .zd-fs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#zg-disp .zd-fs button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;height:64px;min-height:0;padding:4px 0 6px;border-radius:12px;border:1.5px solid #E3DEF6;background:#FAF9FF;color:#2A2350;box-shadow:none;font-weight:600}
+#zg-disp .zd-fs button i{font-style:normal;font-weight:700;line-height:1.1}
+#zg-disp .zd-fs button span{font-size:.7rem}
+#zg-disp .zd-fs button.on{border-color:#6D4DF2;background:#F0EBFF;color:#4B2ED6;font-weight:800}
+#zg-disp .zd-bub{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#zg-disp .zd-bub button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:2px 0;min-height:0;height:auto;box-shadow:none;color:#4A5060;font-size:.7rem;font-weight:600}
+#zg-disp .zd-bub button i{display:block;width:44px;height:30px;border-radius:15px 15px 5px 15px}
+#zg-disp .zd-bub button.on i{outline:3px solid #2A2350;outline-offset:2px}
+#zg-disp .zd-bub button.on span{color:#2A2350;font-weight:800}
+html body #zg-disp .zg-bgpick .zg-bgsw.on i{outline-color:#2A2350!important}
 </style>
 </body>
 </html>

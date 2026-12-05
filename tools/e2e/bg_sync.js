@@ -19,6 +19,7 @@ async function wait(pg,c,hex){ for(let i=0;i<80;i++){ const r=await cur(pg); if(
  await A.pg.waitForTimeout(8000);
  await pick(A.pg,'pink'); const r1=await wait(B.pg,'pink','#F6DCE3');
  await pick(B.pg,'mint'); const r2=await wait(A.pg,'mint','#D6ECDD');
+ await pick(B.pg,'sblue'); const r2b=await wait(A.pg,'sblue','repeating-linear-gradient'); await pick(B.pg,'mint'); await wait(A.pg,'mint','#D6ECDD');
  const a2=await cur(B.pg);
  await B.ctx.close();
  await pick(A.pg,'yellow'); await A.pg.waitForTimeout(2500);
@@ -26,6 +27,6 @@ async function wait(pg,c,hex){ for(let i=0;i<80;i++){ const r=await cur(pg); if(
  // 新しい入れ物なので鍵・部屋を入れ直した（中継所に残った合図で届くか）
  const r3=await wait(B.pg,'yellow','#F8F0C6');
  const errs=A.errs.concat(B.errs);
- console.log('① A→B ピンク',r1,'② B→A ミント',r2,'B自身',a2.c,'③ 閉じている間の変更',r3,'エラー',JSON.stringify(errs).slice(0,200));
- const ok=r1&&r2&&a2.c==='mint'&&r3&&!errs.length;
+ console.log('① A→B ピンク',r1,'② B→A ミント',r2,'B→A ストライプ(v591)',r2b,'B自身',a2.c,'③ 閉じている間の変更',r3,'エラー',JSON.stringify(errs).slice(0,200));
+ const ok=r1&&r2&&r2b&&a2.c==='mint'&&r3&&!errs.length;
  console.log(ok?'OK: 背景の色が2人でそろう':'NG'); await b.close(); process.exit(ok?0:1);})();
