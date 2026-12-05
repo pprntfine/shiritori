@@ -1430,7 +1430,7 @@ body .bar::after{
       <button id="btn-install" class="chalk-btn wide" type="button" hidden style="margin-top:12px">アプリとしてインストール</button>
       <button id="btn-reload" class="chalk-btn wide" type="button" hidden style="margin-top:10px">新しい版に更新する</button>
             <p id="install-hint" class="fine" hidden style="margin-top:6px">うえのボタンでアプリとして入れられます。iPhoneは「共有」→「ホーム画面に追加」。</p>
-      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v591</b></p>
+      <p class="verline" title="ビルド 2026-11-15">バージョン <b id="ver">v592</b></p>
     </section>
 
     <!-- 裏メニュー（トップを 5回 タップ） -->
@@ -1504,7 +1504,7 @@ body .bar::after{
     <!-- 待機 -->
     <section id="s-wait" class="screen">
       <p class="wait-lead" id="wait-lead">相手を待っています</p>
-      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v591</b></p>
+      <p class="verline" style="margin:6px 0 14px;border:0;padding:0;font-size:.68rem">バージョン <b>v592</b></p>
       <div id="joinreq" class="joinreq" hidden>
         <p class="jr-line"><b id="jr-name">名前</b> さんが入室を求めています</p>
         <p class="jr-fp">合図 <b id="jr-fp">----</b> ／ 相手の画面と同じかくににて確認</p>
@@ -2352,7 +2352,7 @@ var confirmedHostMessages=new WeakSet();
 function roomPeerAllowed(id){ return typeof id==='string'&&id.length>0&&id.length<=180&&S.me&&id!==S.me.id; }
 function pinnedJoin(req,m){ return !!(req&&req.did===m.from&&req.pub===m.pub); }
 var HANDSHAKE_TYPES=Object.freeze({join:1,in2:1,in3:1,deny:1,full:1,expired:1,ping:1,ob:1,nettest:1,'nettest-ok':1});
-var PRIV=Object.freeze({reaction:1,'reaction-ack':1,recall:1,'recall-ack':1,purge:1,'live-on':1,'live-see':1,'live-off':1,igh:1,chats:1,chat:1,photo:1,attachment:1,'att-part':1,'photo-chunk':1,'photo-ref':1,'photo-again':1,'photo-miss':1,'photo-hq':1,'chat-open':1,'app-live':1,read:1,ack:1,prof:1,unpair:1,rtc2:1,rtc:1,'rtc-bye':1,'call-no':1,'rtc-sdp':1,'rtc-ice':1,'live-jpg':1,'live-ctl':1,'live-frame':1,'live-audio':1,call:1,'call-end':1,rang:1,bg:1,'bg-ack':1});
+var PRIV=Object.freeze({reaction:1,'reaction-ack':1,recall:1,'recall-ack':1,purge:1,'live-on':1,'live-see':1,'live-off':1,igh:1,chats:1,chat:1,photo:1,attachment:1,'att-part':1,'photo-chunk':1,'photo-ref':1,'photo-again':1,'photo-miss':1,'photo-hq':1,'chat-open':1,'app-live':1,read:1,ack:1,prof:1,unpair:1,rtc2:1,rtc:1,'rtc-bye':1,'call-no':1,'rtc-sdp':1,'rtc-ice':1,'live-jpg':1,'live-ctl':1,'live-frame':1,'live-audio':1,call:1,'call-end':1,rang:1,bg:1,'bg-ack':1,fsz:1,'fsz-ack':1});
 var outboundScopes=new WeakMap(), inboundScopes=new WeakMap();
 var privateTimers=new Set(), privateAborts=new Set(), photoScopes=Object.create(null);
 /* v452: つなぎなおした あとは 入室の ときの「あいず」が 作れない。かわりに 2人の 鍵から「かぎの しるし」を 作る（2台で 同じなら 同じ 鍵） */
@@ -5855,7 +5855,7 @@ function zgQnoBell(q){ var x=String(q||'').replace(/^\?/,'').split('&').filter(f
 function ntfyKeep(t){
   if(!t) return false;
   if(t==='chat-open') return false;   /* v265: 「ひらいた」は スマホの 控え('po')に のこるので 中継所には のこさない（1日250通を 節約） */
-  var K={bg:1,chats:1,recall:1,purge:1,unpair:1,prof:1,join:1,ok:1,eject:1,bye:1,full:1,hi2:1};
+  var K={bg:1,fsz:1,chats:1,recall:1,purge:1,unpair:1,prof:1,join:1,ok:1,eject:1,bye:1,full:1,hi2:1};
   return K[t]===1;
 }
 function paintPeerOpenBtn(){ try{ var b=document.getElementById('pf-peeropen'); if(b) b.textContent=peerOpenOn()?'オン':'オフ'; }catch(e){} }
@@ -7501,6 +7501,32 @@ function bgShareFlush(force){
 }
 window.__zgBgShare=bgShare;
 setInterval(function(){ try{ if(document.visibilityState==='visible') bgShareFlush(false); }catch(e){} },60000);
+/* v592: 文字の大きさも2人でそろえる（持ち主「文字のサイズも相手と同じにして」）。背景（v575）と同じ形: 新しい方（at）が勝つ・受け取るまで10分ごと（最大3日）。合図 fsz {f,at}・fsz-ack */
+var FSZ_KEY='zg_fsz_out', FSZ_IDS={s:1,m:1,l:1,xl:1};
+function fszLoad(){ try{ var o=JSON.parse(localStorage.getItem(FSZ_KEY)||'null'); if(o&&typeof o.at==='number'&&FSZ_IDS[o.f]&&Date.now()-o.at<3*24*3600*1000) return o; }catch(e){} return null; }
+function fszStore(o){ try{ if(o) localStorage.setItem(FSZ_KEY,JSON.stringify(o)); else localStorage.removeItem(FSZ_KEY); }catch(e){} }
+function fszShare(f,at){ if(!FSZ_IDS[f]) return; fszStore({f:f,at:at,last:0}); fszShareFlush(true); }
+function fszShareFlush(force){
+  try{
+    if(!S.linked||!S.sealed||!Net.topic||!Net.key||navigator.onLine===false) return;
+    var o=fszLoad(); if(!o){ fszStore(null); return; }
+    if(!force&&Date.now()-(o.last||0)<10*60*1000) return;
+    o.last=Date.now(); fszStore(o);
+    Net.send({t:'fsz',f:o.f,at:o.at});
+  }catch(e){}
+}
+window.__zgFszShare=fszShare;
+setInterval(function(){ try{ if(document.visibilityState==='visible') fszShareFlush(false); }catch(e){} },60000);
+function receiveFsz(m){
+  if(!S.sealed||m.__legacy||!S.opp||m.from!==S.opp.id||m.from===S.me.id) return;
+  var f=String(m.f||''), at=+m.at; if(!FSZ_IDS[f]||!(at>0)||at>Date.now()+10*60*1000) return;
+  Net.send({t:'fsz-ack',at:at,__noStore:1});
+  var mine=0; try{ mine=+(localStorage.getItem('zg_font_at')||0); }catch(e){}
+  if(at<=mine) return;   /* こちらの方が新しく変えた */
+  try{ localStorage.setItem('zg_font_sz',f); localStorage.setItem('zg_font_at',String(at)); }catch(e){}
+  var o=fszLoad(); if(o&&o.at<at) fszStore(null);
+  try{ window.__zgApplyDisp&&window.__zgApplyDisp(); }catch(e){}
+}
 function receiveBg(m){
   if(!S.sealed||m.__legacy||!S.opp||m.from!==S.opp.id||m.from===S.me.id) return;
   var c=String(m.c||''), at=+m.at; if(!/^[a-z]{2,10}$/.test(c)||!(at>0)||at>Date.now()+10*60*1000) return;
@@ -11005,6 +11031,13 @@ Net.onMsg=async function(m){
       if(m.from===S.me.id) break;
       receiveBg(m);
       break;
+    case 'fsz':   /* v592 */
+      if(m.from===S.me.id) break;
+      receiveFsz(m);
+      break;
+    case 'fsz-ack':   /* v592 */
+      if(S.opp&&m.from===S.opp.id){ var __f=fszLoad(); if(__f&&+m.at>=__f.at) fszStore(null); }
+      break;
     case 'bg-ack':   /* v575 */
       if(S.opp&&m.from===S.opp.id){ var __b=bgsLoad(); if(__b&&+m.at>=__b.at) bgsStore(null); }
       break;
@@ -14388,14 +14421,14 @@ html.bg40 #pane-chat::before,html.bg40 body::before{content:none!important}
     var h='<div class="zd-back"></div><div class="zd-card"><div class="zd-head"><b>表示設定</b><button type="button" class="zd-x" aria-label="閉じる">✕</button></div><div class="zd-body">';
     h+='<p class="zd-h">文字の大きさ</p><div class="zd-fs">';
     for(var i=0;i<FS.length;i++) h+='<button type="button" data-fs="'+FS[i][0]+'"><i style="font-size:'+FS[i][2]+'px">あ</i><span>'+FS[i][1]+'</span></button>';
-    h+='</div><p class="zd-note">このスマホの画面だけ変わります。</p><p class="zd-h">自分の吹き出しの色</p><div class="zd-bub">';
+    h+='</div><p class="zd-note">選んだ大きさは、相手の画面にも同じように変わります。</p><p class="zd-h">自分の吹き出しの色</p><div class="zd-bub">';
     for(i=0;i<BUB.length;i++) h+='<button type="button" data-bub="'+BUB[i][0]+'" aria-label="'+BUB[i][1]+'"><i style="background:linear-gradient(145deg,'+BUB[i][2]+','+BUB[i][3]+')"></i><span>'+BUB[i][1]+'</span></button>';
     h+='</div><p class="zd-note">このスマホの画面だけ変わります。</p><p class="zd-h">トークの背景</p><div class="zg-bgpick zd-bg"></div><p class="zd-note">選んだ背景は、相手の画面にも同じように変わります。</p></div></div>';
     sh.innerHTML=h; document.body.appendChild(sh);
     sh.addEventListener('click',function(e){
       var t=e.target; if(!t||!t.closest) return;
       if(t.closest('.zd-x')||t.classList.contains('zd-back')){ dispClose(); return; }
-      var a=t.closest('.zd-fs button'); if(a){ try{ localStorage.setItem('zg_font_sz',a.getAttribute('data-fs')); }catch(er){} applyDisp(); dispPaint(); return; }
+      var a=t.closest('.zd-fs button'); if(a){ var f=a.getAttribute('data-fs'), at=Date.now(); try{ localStorage.setItem('zg_font_sz',f); localStorage.setItem('zg_font_at',String(at)); }catch(er){} applyDisp(); dispPaint(); try{ window.__zgFszShare&&window.__zgFszShare(f,at); }catch(er){} return; }
       var c=t.closest('.zd-bub button'); if(c){ try{ localStorage.setItem('zg_bub_col',c.getAttribute('data-bub')); }catch(er){} applyDisp(); dispPaint(); return; }
     });
     return sh;
@@ -14406,7 +14439,7 @@ html.bg40 #pane-chat::before,html.bg40 body::before{content:none!important}
     dispPaint(); sh.hidden=false; document.documentElement.classList.add('zgd-open');
   }
   function dispClose(){ var sh=document.getElementById('zg-disp'); if(sh) sh.hidden=true; document.documentElement.classList.remove('zgd-open'); }
-  window.__zgDispOpen=dispOpen; window.__zgDispClose=dispClose;
+  window.__zgDispOpen=dispOpen; window.__zgDispClose=dispClose; window.__zgApplyDisp=function(){ applyDisp(); dispPaint(); };
   function dispBoot(){
     applyDisp();
     var b=document.getElementById('btn-disp'); if(b&&!b.__zgd){ b.__zgd=1; b.addEventListener('click',function(e){ e.preventDefault(); var sh=document.getElementById('zg-disp'); if(sh&&!sh.hidden) dispClose(); else dispOpen(); }); }
